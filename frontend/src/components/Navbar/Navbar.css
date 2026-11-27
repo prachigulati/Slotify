@@ -1,0 +1,126 @@
+
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  width: 100%;
+  min-height: 68px;
+  padding: 12px clamp(20px, 5vw, 72px);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(14px);
+}
+
+.navbar-inner {
+  position: relative;
+  display: flex;
+  width: min(100%, 1320px);
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 auto;
+}
+
+.logo {
+  color: #111827;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.logo span {
+  display: inline-grid;
+  width: 30px;
+  height: 30px;
+  place-items: center;
+  margin-right: 5px;
+  border-radius: 7px;
+  background: #111215;
+  color: #ffffff;
+}
+
+.navbar-links {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 1.8vw, 26px);
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.navbar-links a {
+  color: #374151;
+  font-size: 13px;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.navbar-links a:hover {
+  color: #0025ff;
+}
+
+.navbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+.navbar-actions .btn {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border: 1px solid #0025ff;
+  border-radius: 999px;
+  background: #0025ff;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: 0.2s ease;
+}
+
+.navbar-actions .btn:hover {
+  transform: translateY(-1px);
+  background: #001ecc;
+  box-shadow: 0 8px 18px rgba(0, 37, 255, 0.16);
+}
+
+.navbar-actions .btn-outline {
+  border-color: #e2e8f0;
+  background: #ffffff;
+  color: #334155;
+}
+
+.navbar-actions .btn-outline:hover {
+  background: #f8fafc;
+  color: #111827;
+  box-shadow: none;
+}
+
+@media (max-width: 1100px) {
+  .navbar-links {
+    display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .site-header {
+    min-height: 62px;
+    padding: 10px 20px;
+  }
+
+  .navbar-actions {
+    gap: 8px;
+  }
+
+  .navbar-actions .btn {
+    padding: 9px 14px;
+    font-size: 13px;
+  }
+}

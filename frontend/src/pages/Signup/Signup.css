@@ -1,0 +1,123 @@
+
+/* SIGNUP PAGE */
+
+.auth-body {
+  min-height: calc(100vh - 68px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  background: var(--page-bg);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 430px;
+  padding: 42px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 15px 45px rgba(15, 23, 42, 0.06);
+}
+
+.auth-logo {
+  display: block;
+  margin-bottom: 30px;
+  color: #111215;
+  font-size: 29px;
+  font-weight: 800;
+  text-align: center;
+  text-decoration: none;
+  letter-spacing: -1.5px;
+}
+
+.auth-logo span {
+  color: var(--brand-blue);
+}
+
+.auth-card h2 {
+  margin: 0 0 9px;
+  color: var(--text);
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.auth-sub {
+  margin: 0 0 30px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-bottom: 21px;
+}
+
+.form-group label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.form-group input {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  background: #ffffff;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-group input:focus {
+  border-color: var(--brand-blue);
+  box-shadow: 0 0 0 3px rgba(0, 37, 255, 0.08);
+}
+
+.form-group input::placeholder {
+  color: #94a3b8;
+}
+
+.auth-submit {
+  width: 100%;
+  justify-content: center;
+  margin-top: 5px;
+  min-height: 48px;
+}
+
+.auth-error {
+  margin: 0 0 15px;
+  color: #ef4444;
+  font-size: 13px;
+}
+
+.auth-footer-text {
+  margin-top: 25px;
+  color: var(--muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.auth-footer-text a {
+  color: var(--brand-blue);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.auth-footer-text a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 500px) {
+  .auth-card {
+    padding: 30px 22px;
+  }
+}

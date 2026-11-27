@@ -1,0 +1,271 @@
+
+/* =========================
+   HOMEPAGE HERO
+========================= */
+
+.hero {
+  display: flex;
+  max-width: 1320px;
+  align-items: center;
+  gap: 60px;
+
+  margin: 0 auto;
+  padding: 100px 5% 72px;
+}
+
+.hero-content,
+.hero-image-wrapper {
+  flex: 1;
+  min-width: 0;
+}
+
+.eyebrow {
+  margin: 0 0 18px;
+  color: var(--brand-blue);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+}
+
+.hero-content h1 {
+  margin: 0 0 20px;
+
+  color: #111827;
+  font-size: clamp(42px, 6vw, 68px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1.05;
+}
+
+.hero-content h1 span {
+  color: var(--brand-blue);
+}
+
+.hero-content > p:not(.eyebrow) {
+  max-width: 520px;
+  margin: 0 0 30px;
+
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.8;
+}
+
+.hero-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+/* Hero image */
+
+.hero-image-wrapper {
+  height: 420px;
+  overflow: hidden;
+
+  border: 1px solid var(--border);
+  border-radius: 22px;
+
+  background: #e9edff;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.12);
+}
+
+.hero-image-bg {
+  width: 100%;
+  height: 100%;
+
+  background-image: url("https://images.unsplash.com/photo-1506521781263-d8422e82f27a?auto=format&fit=crop&w=1000&q=80");
+  background-position: center;
+  background-size: cover;
+
+  transition: transform 0.5s ease;
+}
+
+.hero-image-wrapper:hover .hero-image-bg {
+  transform: scale(1.04);
+}
+
+/* =========================
+   SOLUTIONS SECTION
+========================= */
+
+#solutions {
+  padding-top: 76px;
+}
+
+.grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.card {
+  min-height: 235px;
+}
+
+.card-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+
+  margin-bottom: 22px;
+
+  border-radius: 12px;
+  background: #eef2ff;
+  color: var(--brand-blue);
+
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.card h3 {
+  margin: 0 0 10px;
+}
+
+.card p {
+  margin: 0;
+}
+
+/* =========================
+   HOW IT WORKS
+========================= */
+
+#how-it-works {
+  padding-top: 76px;
+}
+
+.steps-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 36px;
+}
+
+.step-card {
+  padding: 8px 0 8px 20px;
+  border-left: 3px solid var(--brand-blue);
+}
+
+.step-card span {
+  color: var(--brand-blue);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.step-card h3 {
+  margin: 12px 0 8px;
+  color: #111827;
+  font-size: 18px;
+}
+
+.step-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+/* =========================
+   CALL TO ACTION
+========================= */
+
+.cta-banner {
+  max-width: 1120px;
+  margin: 48px auto 80px;
+  padding: 64px 24px;
+
+  border: 1px solid #dce4ff;
+  border-radius: 20px;
+
+  background: #eff3ff;
+  text-align: center;
+}
+
+.cta-banner h2 {
+  margin: 0 0 15px;
+
+  color: #111827;
+  font-size: clamp(28px, 4vw, 38px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.cta-banner p {
+  max-width: 520px;
+  margin: 0 auto 28px;
+
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* =========================
+   TEMPORARY PAGE STYLING
+========================= */
+
+.dashboard-page {
+  width: min(100% - 40px, 1180px);
+  min-height: calc(100vh - 250px);
+  margin: 0 auto;
+  padding: 64px 0;
+}
+
+/* =========================
+   RESPONSIVE DESIGN
+========================= */
+
+@media (max-width: 900px) {
+  .hero {
+    gap: 36px;
+  }
+
+  .hero-image-wrapper {
+    height: 340px;
+  }
+
+  .grid-3,
+  .steps-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .card {
+    min-height: auto;
+  }
+}
+
+@media (max-width: 700px) {
+  .hero {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 36px;
+    padding: 64px 20px 48px;
+  }
+
+  .hero-content h1 {
+    font-size: clamp(40px, 11vw, 54px);
+  }
+
+  .hero-content > p:not(.eyebrow) {
+    font-size: 15px;
+  }
+
+  .hero-image-wrapper {
+    width: 100%;
+    height: 270px;
+  }
+
+  .hero-btns {
+    gap: 10px;
+  }
+
+  .cta-banner {
+    margin: 32px 20px 56px;
+    padding: 44px 20px;
+  }
+
+  .dashboard-page {
+    width: min(100% - 28px, 1180px);
+    padding-top: 40px;
+  }
+}

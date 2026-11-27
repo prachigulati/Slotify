@@ -1,0 +1,495 @@
+
+/* =========================
+   ABOUT PAGE
+========================= */
+
+.about-page {
+  overflow: hidden;
+  background: var(--page-bg);
+}
+
+.about-page section {
+  max-width: 1320px;
+}
+
+/* Shared eyebrow */
+
+.about-eyebrow {
+  display: inline-block;
+  margin-bottom: 18px;
+  color: var(--brand-blue);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+}
+
+/* =========================
+   ABOUT HERO
+========================= */
+
+.about-hero {
+  padding-top: 100px;
+  padding-bottom: 100px;
+  text-align: center;
+}
+
+.about-hero-heading {
+  max-width: 780px;
+  margin: 0 auto 65px;
+}
+
+.about-hero-heading h1 {
+  margin: 0 0 18px;
+  color: #111215;
+  font-size: clamp(48px, 7vw, 82px);
+  font-weight: 800;
+  letter-spacing: -0.07em;
+  line-height: 1;
+}
+
+.about-hero-heading h2 {
+  margin: 0 0 20px;
+  color: #111215;
+  font-size: clamp(28px, 4vw, 43px);
+  font-weight: 700;
+  letter-spacing: -0.05em;
+}
+
+.about-hero-heading h2 span {
+  color: var(--brand-blue);
+}
+
+.about-hero-heading p {
+  max-width: 590px;
+  margin: 0 auto;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1.9;
+}
+
+/* Hero visual */
+
+.about-visual {
+  position: relative;
+  display: flex;
+  min-height: 440px;
+  align-items: center;
+  justify-content: center;
+  margin: 0 auto;
+  padding: 50px 20px;
+  background:
+    radial-gradient(
+      ellipse at center,
+      rgba(0, 37, 255, 0.09),
+      transparent 65%
+    );
+}
+
+.parking-pass {
+  position: relative;
+  width: min(480px, 85%);
+  min-height: 290px;
+  padding: 28px;
+  transform: rotate(-7deg);
+  border: 1px solid #e2e8f0;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 30px 70px rgba(15, 23, 42, 0.14);
+  text-align: left;
+}
+
+.pass-top,
+.pass-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.pass-logo {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 8px;
+  background: #111215;
+  color: white;
+  font-size: 17px;
+  font-weight: 800;
+}
+
+.pass-main {
+  padding: 50px 0;
+}
+
+.pass-main > span {
+  color: var(--brand-blue);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+}
+
+.pass-main h3 {
+  margin: 10px 0 0;
+  color: #111215;
+  font-size: clamp(30px, 4vw, 43px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+}
+
+.pass-bottom {
+  padding-top: 18px;
+  border-top: 1px dashed var(--border);
+}
+
+.manifesto-card {
+  position: absolute;
+  right: 12%;
+  bottom: 35px;
+  width: min(310px, 42%);
+  padding: 30px;
+  border-radius: 4px;
+  background: var(--brand-blue);
+  color: #ffffff;
+  text-align: left;
+  box-shadow: 0 22px 50px rgba(0, 37, 255, 0.2);
+}
+
+.manifesto-card > span {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.13em;
+  opacity: 0.8;
+}
+
+.manifesto-card h3 {
+  margin: 17px 0 12px;
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+}
+
+.manifesto-card p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+/* =========================
+   CORE PILLARS
+========================= */
+
+.about-pillars {
+  padding-top: 90px;
+  padding-bottom: 100px;
+  background: #ffffff;
+}
+
+.about-section-heading {
+  max-width: 650px;
+  margin-bottom: 48px;
+}
+
+.about-section-heading h2,
+.care-heading h2 {
+  margin: 0 0 15px;
+  color: #111215;
+  font-size: clamp(30px, 4vw, 45px);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+  line-height: 1.15;
+}
+
+.about-section-heading p {
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.pillar-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.pillar-card {
+  position: relative;
+  min-height: 280px;
+  padding: 30px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #ffffff;
+  transition: 0.25s ease;
+}
+
+.pillar-card:hover {
+  transform: translateY(-4px);
+  border-color: #bfccff;
+  box-shadow: 0 16px 35px rgba(15, 23, 42, 0.07);
+}
+
+.pillar-number {
+  position: absolute;
+  top: 25px;
+  right: 25px;
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.pillar-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  margin-bottom: 28px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: var(--brand-blue);
+  font-size: 26px;
+}
+
+.pillar-card h3 {
+  margin: 0 0 12px;
+  color: #111215;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.pillar-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+/* =========================
+   PRESS / VISION
+========================= */
+
+.about-press {
+  display: flex;
+  align-items: center;
+  gap: 70px;
+  padding-top: 110px;
+  padding-bottom: 110px;
+}
+
+.press-content,
+.press-visual {
+  flex: 1;
+  min-width: 0;
+}
+
+.press-content h2 {
+  max-width: 550px;
+  margin: 0 0 22px;
+  color: #111215;
+  font-size: clamp(32px, 4.5vw, 50px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1.12;
+}
+
+.press-content p {
+  max-width: 500px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+.press-visual {
+  display: flex;
+  min-height: 370px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 35px;
+  background: #111215;
+  color: #ffffff;
+}
+
+.press-visual-top,
+.press-visual-bottom {
+  display: flex;
+  justify-content: space-between;
+  color: #a1a1aa;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
+.press-visual-center > span {
+  color: var(--brand-yellow);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.press-visual-center h3 {
+  margin: 16px 0;
+  font-size: clamp(38px, 5vw, 58px);
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+/* =========================
+   WE CARE
+========================= */
+
+.about-care {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 70px;
+  padding-top: 100px;
+  padding-bottom: 100px;
+  border-top: 1px solid var(--border);
+}
+
+.care-content {
+  padding-top: 8px;
+}
+
+.care-content p {
+  margin: 0 0 22px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 2;
+}
+
+.about-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  color: var(--brand-blue);
+  font-size: 14px;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.about-text-link span {
+  font-size: 19px;
+  transition: transform 0.2s ease;
+}
+
+.about-text-link:hover span {
+  transform: translate(3px, -3px);
+}
+
+/* =========================
+   FINAL CTA
+========================= */
+
+.about-cta {
+  max-width: 1120px !important;
+  margin-bottom: 80px;
+  padding: 75px 25px;
+  border-radius: 18px;
+  background: #eff3ff;
+  text-align: center;
+}
+
+.about-cta h2 {
+  margin: 0 0 16px;
+  color: #111215;
+  font-size: clamp(32px, 5vw, 48px);
+  font-weight: 800;
+  letter-spacing: -0.055em;
+}
+
+.about-cta p {
+  max-width: 520px;
+  margin: 0 auto 28px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* =========================
+   RESPONSIVE
+========================= */
+
+@media (max-width: 900px) {
+  .pillar-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .about-press {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 40px;
+  }
+
+  .about-care {
+    grid-template-columns: 1fr;
+    gap: 25px;
+  }
+
+  .manifesto-card {
+    right: 5%;
+  }
+}
+
+@media (max-width: 600px) {
+  .about-hero {
+    padding-top: 65px;
+    padding-bottom: 55px;
+  }
+
+  .about-hero-heading {
+    margin-bottom: 35px;
+  }
+
+  .about-visual {
+    min-height: 360px;
+    padding: 30px 10px;
+  }
+
+  .parking-pass {
+    width: 90%;
+    min-height: 245px;
+    padding: 20px;
+  }
+
+  .pass-main {
+    padding: 35px 0;
+  }
+
+  .manifesto-card {
+    right: 2%;
+    bottom: 5px;
+    width: 190px;
+    padding: 20px;
+  }
+
+  .manifesto-card h3 {
+    font-size: 23px;
+  }
+
+  .about-pillars,
+  .about-press,
+  .about-care {
+    padding-top: 65px;
+    padding-bottom: 65px;
+  }
+
+  .pillar-card {
+    min-height: auto;
+  }
+
+  .press-visual {
+    min-height: 300px;
+    padding: 25px;
+  }
+
+  .about-cta {
+    margin: 0 15px 55px !important;
+    padding: 55px 20px;
+  }
+}

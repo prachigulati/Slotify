@@ -1,12 +1,7 @@
 const express = require("express");
 const router = express.Router();
-
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
-
-// ----------------------------------------
-// Protected route: any logged-in user
-// ----------------------------------------
 router.get(
     "/user",
     authMiddleware,
@@ -17,10 +12,6 @@ router.get(
         });
     }
 );
-
-// ----------------------------------------
-// Protected route: admin only
-// ----------------------------------------
 router.get(
     "/admin",
     authMiddleware,

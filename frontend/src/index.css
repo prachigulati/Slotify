@@ -1,0 +1,215 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+:root {
+  color-scheme: light;
+
+  --brand-blue: #0025ff;
+  --brand-blue-hover: #001ecc;
+  --brand-yellow: #f7a800;
+  --brand-emerald: #047857;
+
+  --page-bg: #faf9fd;
+  --surface: #ffffff;
+  --surface-muted: #f8fafc;
+
+  --border: #e2e8f0;
+
+  --text: #111827;
+  --muted: #64748b;
+
+  --success: #047857;
+  --danger: #be123c;
+
+  --radius: 16px;
+
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--page-bg);
+
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 90px;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+
+  background: var(--page-bg);
+  color: var(--text);
+
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: inherit;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+button {
+  cursor: pointer;
+}
+
+::selection {
+  background: rgba(0, 37, 255, 0.15);
+  color: var(--text);
+}
+
+/* Reusable buttons */
+
+.btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  padding: 11px 22px;
+
+  border: 1px solid var(--brand-blue);
+  border-radius: 999px;
+
+  background: var(--brand-blue);
+  color: #ffffff;
+
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+
+  transition:
+    transform 0.2s ease,
+    background 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  background: var(--brand-blue-hover);
+  box-shadow: 0 8px 18px rgba(0, 37, 255, 0.16);
+}
+
+.btn-outline {
+  border-color: var(--border);
+  background: var(--surface);
+  color: #334155;
+}
+
+.btn-outline:hover {
+  border-color: #cbd5e1;
+  background: #f8fafc;
+  color: #111827;
+  box-shadow: none;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* Shared section styling */
+
+section {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 76px 5%;
+}
+
+.section-header {
+  max-width: 620px;
+  margin-bottom: 42px;
+}
+
+.section-header h2 {
+  margin: 0 0 12px;
+  color: #111827;
+  font-size: clamp(28px, 4vw, 40px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+
+.section-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+/* Shared card styling */
+
+.card {
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.045);
+
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.card:hover {
+  transform: translateY(-3px);
+  border-color: #bfccff;
+}
+
+.card h3 {
+  color: #111827;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.card p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+/* Global responsive settings */
+
+@media (max-width: 700px) {
+  section {
+    padding: 56px 20px;
+  }
+
+  .section-header {
+    margin-bottom: 30px;
+  }
+
+  .btn {
+    padding: 10px 17px;
+    font-size: 13px;
+  }
+}

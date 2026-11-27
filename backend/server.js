@@ -1,3 +1,4 @@
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -8,43 +9,41 @@ const path = require("path");
 dotenv.config({ path: path.join(__dirname, "../.env") });
 dotenv.config({ path: path.join(__dirname, ".env") });
 
+// Import API routes
 const authRoutes = require("./routes/auth");
 const bookingRoutes = require("./routes/bookings");
 const testRoutes = require("./routes/test");
 const uploadRoutes = require("./routes/uploads");
+const slotRoutes = require("./routes/slots");
+
 const app = express();
 const PORT = process.env.PORT || 5000;
-
 
 // -------------------- MIDDLEWARE --------------------
 
 app.use(cors());
 app.use(express.json());
 
-
 // -------------------- FRONTEND --------------------
 
-// Serve frontend files such as index.html, login.html,
-// signup.html, style.css and script.js.
+// Serve frontend files
 const frontendPath = path.join(__dirname, "../frontend");
 
 app.use(express.static(frontendPath));
 
-
 // -------------------- API ROUTES --------------------
 
-// Signup and login APIs
 app.use("/api/auth", authRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/test", testRoutes);
 app.use("/api/uploads", uploadRoutes);
+app.use("/api/slots", slotRoutes);
 
 // -------------------- HOME ROUTE --------------------
 
 app.get("/", (req, res) => {
     res.sendFile(path.join(frontendPath, "index.html"));
 });
-
 
 // -------------------- DATABASE + SERVER --------------------
 
