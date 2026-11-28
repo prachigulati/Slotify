@@ -8,7 +8,10 @@ import About from "./pages/About/About";
 import Login from "./pages/Login/Login";
 import Signup from "./pages/Signup/Signup";
 import Admin from "./pages/Admin/Admin";
-import Dashboard from "./pages/Dashboard/Dashboard";
+import Dashboard from "./pages/DashBoard/Dashboard";
+import Booking from "./pages/Booking/Booking";
+import QRScanner from "./pages/Admin/QRScanner";
+import MyBookings from "./pages/Booking/MyBookings";
 
 import "./App.css";
 
@@ -156,15 +159,12 @@ function App() {
 
         <Route path="/signup" element={<Signup />} />
 
-        <Route
-          path="/booking"
-          element={<ComingSoon title="Book your parking slot" />}
-        />
+        <Route path="/booking" element={<Booking />} />
 
         <Route path="/dashboard" element={<Dashboard />} />
-
+        <Route path="/my-bookings" element={<MyBookings />} />
         <Route path="/admin" element={<Admin />} />
-
+        <Route path="/admin/qr-scanner" element={<QRScanner />} />
         <Route
           path="*"
           element={<ComingSoon title="Page not found" />}

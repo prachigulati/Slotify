@@ -373,7 +373,9 @@ function Admin() {
         <a href="#bookings" className="sidebar-link">
           ▤ Bookings
         </a>
-
+        <Link to="/admin/qr-scanner" className="sidebar-link">
+        ▦ QR Check-in / Check-out
+        </Link>
         <div className="sidebar-bottom">
           <Link to="/" className="sidebar-link">
             ↗ Visit Website

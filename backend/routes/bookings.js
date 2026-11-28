@@ -5,6 +5,8 @@ const jwt = require("jsonwebtoken");
 const QRCode = require("qrcode");
 
 const Booking = require("../models/Booking");
+const Slot = require("../models/Slot");
+
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
 
@@ -38,26 +40,32 @@ const getBookingFromQrToken = async (qrToken) => {
 
 // -------------------- VALIDATION HELPERS --------------------
 
-const isValidTime = (value) => /^\d{2}:\d{2}$/.test(value);
+const isValidTime = (value) =>
+    typeof value === "string" &&
+    /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 
 const isTimeRangeValid = (startTime, endTime) => {
     if (!isValidTime(startTime) || !isValidTime(endTime)) {
         return false;
     }
 
-    const [startHour, startMinute] = startTime.split(":").map(Number);
-    const [endHour, endMinute] = endTime.split(":").map(Number);
+    return startTime < endTime;
+};
 
+const isValidDate = (value) => {
     if (
-        startHour > 23 ||
-        endHour > 23 ||
-        startMinute > 59 ||
-        endMinute > 59
+        typeof value !== "string" ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(value)
     ) {
         return false;
     }
 
-    return startTime < endTime;
+    const date = new Date(`${value}T00:00:00.000Z`);
+
+    return (
+        !Number.isNaN(date.getTime()) &&
+        date.toISOString().slice(0, 10) === value
+    );
 };
 
 // ========================================================
@@ -70,9 +78,9 @@ router.post("/", authMiddleware, async (req, res) => {
         const { slotId, bookingDate, startTime, endTime } = req.body;
 
         if (
-            !slotId ||
-            !bookingDate ||
-            !/^\d{4}-\d{2}-\d{2}$/.test(bookingDate) ||
+            typeof slotId !== "string" ||
+            !slotId.trim() ||
+            !isValidDate(bookingDate) ||
             !isTimeRangeValid(startTime, endTime)
         ) {
             return res.status(400).json({
@@ -81,7 +89,7 @@ router.post("/", authMiddleware, async (req, res) => {
         }
 
         const existingBooking = await Booking.findOne({
-            slotId,
+            slotId: slotId.trim(),
             bookingDate,
             status: activeStatuses,
             startTime: { $lt: endTime },
@@ -96,7 +104,7 @@ router.post("/", authMiddleware, async (req, res) => {
 
         const booking = await Booking.create({
             userId: req.user.userId,
-            slotId,
+            slotId: slotId.trim(),
             bookingDate,
             startTime,
             endTime
@@ -184,6 +192,63 @@ router.get("/mine", authMiddleware, async (req, res) => {
 });
 
 // ========================================================
+// ADMIN: VERIFY SCANNED QR CODE
+// POST /api/bookings/verify-qr
+// ========================================================
+
+router.post(
+    "/verify-qr",
+    authMiddleware,
+    roleMiddleware("admin"),
+    async (req, res) => {
+        try {
+            const { qrToken } = req.body;
+
+            if (!qrToken || typeof qrToken !== "string") {
+                return res.status(400).json({
+                    message: "A QR token is required."
+                });
+            }
+
+            if (!process.env.JWT_SECRET) {
+                return res.status(500).json({
+                    message: "QR authentication is not configured."
+                });
+            }
+
+            const booking = await getBookingFromQrToken(qrToken);
+
+            if (!booking) {
+                return res.status(404).json({
+                    message: "Booking not found."
+                });
+            }
+
+            return res.status(200).json({
+                message: "QR code verified successfully.",
+                booking
+            });
+
+        } catch (error) {
+            if (
+                error.name === "TokenExpiredError" ||
+                error.name === "JsonWebTokenError"
+            ) {
+                return res.status(400).json({
+                    message: "The QR code is invalid or expired."
+                });
+            }
+
+            console.error("QR verification error:", error.message);
+
+            return res.status(500).json({
+                message: "Could not verify the QR code."
+            });
+        }
+    }
+);
+
+// ========================================================
 // GENERATE BOOKING QR CODE
 // GET /api/bookings/:bookingId/qr
 // ========================================================
@@ -207,6 +272,12 @@ router.get("/:bookingId/qr", authMiddleware, async (req, res) => {
         if (!booking) {
             return res.status(404).json({
                 message: "Active booking not found."
+            });
+        }
+
+        if (!process.env.JWT_SECRET) {
+            return res.status(500).json({
+                message: "QR authentication is not configured."
             });
         }
 
@@ -242,6 +313,8 @@ router.post(
     authMiddleware,
     roleMiddleware("admin"),
     async (req, res) => {
+        let session;
+
         try {
             if (
                 !req.body.qrToken ||
@@ -252,33 +325,71 @@ router.post(
                 });
             }
 
-            const booking = await getBookingFromQrToken(
+            if (!process.env.JWT_SECRET) {
+                return res.status(500).json({
+                    message: "QR authentication is not configured."
+                });
+            }
+
+            const qrBooking = await getBookingFromQrToken(
                 req.body.qrToken
             );
 
-            if (!booking) {
+            if (!qrBooking) {
                 return res.status(404).json({
                     message: "Booking not found."
                 });
             }
 
-            if (
-                booking.status !== "confirmed" &&
-                booking.status !== "reserved"
-            ) {
-                return res.status(409).json({
-                    message: `Booking cannot be checked in because it is ${booking.status}.`
-                });
-            }
+            session = await mongoose.startSession();
 
-            booking.status = "checked_in";
-            booking.checkedInAt = new Date();
+            let updatedBooking;
 
-            await booking.save();
+            await session.withTransaction(async () => {
+                const booking = await Booking.findById(
+                    qrBooking._id
+                ).session(session);
+
+                if (!booking) {
+                    throw new Error("BOOKING_NOT_FOUND");
+                }
+
+                if (
+                    !["confirmed", "reserved"].includes(booking.status)
+                ) {
+                    throw new Error("INVALID_BOOKING_STATUS");
+                }
+
+                const slot = await Slot.findOneAndUpdate(
+                    {
+                        slotNumber: booking.slotId,
+                        isActive: { $ne: false },
+                        status: "Available"
+                    },
+                    {
+                        $set: { status: "Occupied" }
+                    },
+                    {
+                        new: true,
+                        session
+                    }
+                );
+
+                if (!slot) {
+                    throw new Error("SLOT_NOT_AVAILABLE");
+                }
+
+                booking.status = "checked_in";
+                booking.checkedInAt = new Date();
+
+                await booking.save({ session });
+
+                updatedBooking = booking;
+            });
 
             return res.status(200).json({
                 message: "Vehicle checked in successfully.",
-                booking
+                booking: updatedBooking
             });
 
         } catch (error) {
@@ -291,11 +402,37 @@ router.post(
                 });
             }
 
+            const errors = {
+                BOOKING_NOT_FOUND: [
+                    404,
+                    "Booking not found."
+                ],
+                INVALID_BOOKING_STATUS: [
+                    409,
+                    "This booking cannot be checked in again."
+                ],
+                SLOT_NOT_AVAILABLE: [
+                    409,
+                    "The parking slot is inactive, occupied or under maintenance."
+                ]
+            };
+
+            if (errors[error.message]) {
+                const [status, message] = errors[error.message];
+
+                return res.status(status).json({ message });
+            }
+
             console.error("Check-in error:", error.message);
 
             return res.status(500).json({
                 message: "Could not check in the vehicle."
             });
+
+        } finally {
+            if (session) {
+                await session.endSession();
+            }
         }
     }
 );
@@ -310,6 +447,8 @@ router.post(
     authMiddleware,
     roleMiddleware("admin"),
     async (req, res) => {
+        let session;
+
         try {
             if (
                 !req.body.qrToken ||
@@ -320,30 +459,69 @@ router.post(
                 });
             }
 
-            const booking = await getBookingFromQrToken(
+            if (!process.env.JWT_SECRET) {
+                return res.status(500).json({
+                    message: "QR authentication is not configured."
+                });
+            }
+
+            const qrBooking = await getBookingFromQrToken(
                 req.body.qrToken
             );
 
-            if (!booking) {
+            if (!qrBooking) {
                 return res.status(404).json({
                     message: "Booking not found."
                 });
             }
 
-            if (booking.status !== "checked_in") {
-                return res.status(409).json({
-                    message: "Only a checked-in booking can be checked out."
-                });
-            }
+            session = await mongoose.startSession();
 
-            booking.status = "completed";
-            booking.checkedOutAt = new Date();
+            let updatedBooking;
 
-            await booking.save();
+            await session.withTransaction(async () => {
+                const booking = await Booking.findById(
+                    qrBooking._id
+                ).session(session);
+
+                if (!booking) {
+                    throw new Error("BOOKING_NOT_FOUND");
+                }
+
+                if (booking.status !== "checked_in") {
+                    throw new Error("NOT_CHECKED_IN");
+                }
+
+                const slot = await Slot.findOneAndUpdate(
+                    {
+                        slotNumber: booking.slotId,
+                        status: "Occupied",
+                        isActive: { $ne: false }
+                    },
+                    {
+                        $set: { status: "Available" }
+                    },
+                    {
+                        new: true,
+                        session
+                    }
+                );
+
+                if (!slot) {
+                    throw new Error("SLOT_UPDATE_FAILED");
+                }
+
+                booking.status = "completed";
+                booking.checkedOutAt = new Date();
+
+                await booking.save({ session });
+
+                updatedBooking = booking;
+            });
 
             return res.status(200).json({
                 message: "Vehicle checked out successfully.",
-                booking
+                booking: updatedBooking
             });
 
         } catch (error) {
@@ -356,11 +534,37 @@ router.post(
                 });
             }
 
+            const errors = {
+                BOOKING_NOT_FOUND: [
+                    404,
+                    "Booking not found."
+                ],
+                NOT_CHECKED_IN: [
+                    409,
+                    "This vehicle has not been checked in or has already checked out."
+                ],
+                SLOT_UPDATE_FAILED: [
+                    409,
+                    "Could not release the parking slot. Please check its status."
+                ]
+            };
+
+            if (errors[error.message]) {
+                const [status, message] = errors[error.message];
+
+                return res.status(status).json({ message });
+            }
+
             console.error("Check-out error:", error.message);
 
             return res.status(500).json({
                 message: "Could not check out the vehicle."
             });
+
+        } finally {
+            if (session) {
+                await session.endSession();
+            }
         }
     }
 );
@@ -388,10 +592,14 @@ router.patch(
                     status: activeStatuses
                 },
                 {
-                    status: "cancelled"
+                    $set: {
+                        status: "cancelled",
+                        cancelledAt: new Date()
+                    }
                 },
                 {
-                    new: true
+                    new: true,
+                    runValidators: true
                 }
             );
 

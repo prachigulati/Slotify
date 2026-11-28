@@ -40,20 +40,38 @@ function Navbar() {
     navigate("/");
   };
 
+  // Shared navigation for Live Map and Reserve a bay.
+  const handleDashboardNavigation = (e) => {
+    e.preventDefault();
+
+    if (!user || !localStorage.getItem("slotifyToken")) {
+      navigate("/login");
+      return;
+    }
+
+    if (user.role === "admin") {
+      navigate("/admin");
+    } else {
+      navigate("/dashboard");
+    }
+  };
+
   return (
     <header className="site-header">
       <div className="navbar-inner">
+
         <Link to="/" className="logo">
           <span>P</span> Slotify
         </Link>
 
         <nav className="navbar-links">
           <a href="/#how-it-works">How it works</a>
-          <a href="/#live-map">Live Map</a>
-          <a href="/#solutions">Solutions</a>
-          <a href="/#rates">Rates</a>
+
+          <a href="/dashboard" onClick={handleDashboardNavigation}>
+            Live Map
+          </a>
+
           <Link to="/about">About</Link>
-          <a href="/#documentation">Documentation</a>
         </nav>
 
         <div className="navbar-actions">
@@ -63,9 +81,13 @@ function Navbar() {
                 Login
               </Link>
 
-              <Link to="/booking" className="btn">
+              <a
+                href="/login"
+                className="btn"
+                onClick={handleDashboardNavigation}
+              >
                 Reserve a bay
-              </Link>
+              </a>
             </>
           ) : (
             <>
@@ -79,15 +101,23 @@ function Navbar() {
                     {user.name}
                   </Link>
 
-                  <Link to="/booking" className="btn">
-                    Reserve a bay
+                  <Link to="/my-bookings" className="btn btn-outline">
+                    My Bookings
                   </Link>
                 </>
               )}
 
+              <a
+                href="/dashboard"
+                className="btn"
+                onClick={handleDashboardNavigation}
+              >
+                Reserve a bay
+              </a>
+
               <button
                 type="button"
-                className="btn"
+                className="btn logout-btn"
                 onClick={handleLogout}
               >
                 Logout
@@ -95,6 +125,7 @@ function Navbar() {
             </>
           )}
         </div>
+
       </div>
     </header>
   );
