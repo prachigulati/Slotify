@@ -1,5 +1,5 @@
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { Link } from "react-router-dom";
 import "./Admin.css";
 
@@ -33,6 +33,16 @@ function Admin() {
   const [bookingsError, setBookingsError] = useState("");
   const [bookingSearch, setBookingSearch] = useState("");
   const [bookingFilter, setBookingFilter] = useState("All");
+
+  // -------------------- PARKING LAYOUT UPLOAD --------------------
+
+  const fileInputRef = useRef(null);
+
+  const [layoutFile, setLayoutFile] = useState(null);
+  const [layoutData, setLayoutData] = useState(null);
+  const [layoutUploading, setLayoutUploading] = useState(false);
+  const [layoutError, setLayoutError] = useState("");
+  const [layoutMessage, setLayoutMessage] = useState("");
 
   // -------------------- AUTHENTICATION --------------------
 
@@ -94,14 +104,11 @@ function Admin() {
       setBookingsLoading(true);
       setBookingsError("");
 
-      const response = await fetch(
-        `${BOOKING_API_URL}/admin/all`,
-        {
-          headers: {
-            Authorization: `Bearer ${getToken()}`,
-          },
-        }
-      );
+      const response = await fetch(`${BOOKING_API_URL}/admin/all`, {
+        headers: {
+          Authorization: `Bearer ${getToken()}`,
+        },
+      });
 
       const data = await response.json();
 
@@ -332,6 +339,145 @@ function Admin() {
     }
   };
 
+  // -------------------- SELECT PARKING LAYOUT JSON --------------------
+
+  const handleLayoutFileChange = async (e) => {
+    const file = e.target.files?.[0];
+
+    setLayoutError("");
+    setLayoutMessage("");
+    setLayoutData(null);
+    setLayoutFile(null);
+
+    if (!file) return;
+
+    if (!file.name.toLowerCase().endsWith(".json")) {
+      setLayoutError("Please select a valid .json file.");
+      e.target.value = "";
+      return;
+    }
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+
+      // Basic frontend validation.
+      // The backend performs complete validation.
+
+      if (
+        !parsed ||
+        typeof parsed !== "object" ||
+        Array.isArray(parsed) ||
+        parsed.version !== 1 ||
+        !parsed.parkingArea ||
+        !Array.isArray(parsed.gates) ||
+        !Array.isArray(parsed.slots) ||
+        !parsed.roads ||
+        !Array.isArray(parsed.roads.nodes) ||
+        !Array.isArray(parsed.roads.edges)
+      ) {
+        throw new Error(
+          "The JSON file does not follow the required parking layout structure."
+        );
+      }
+
+      setLayoutFile(file);
+      setLayoutData(parsed);
+    } catch (error) {
+      setLayoutError(
+        error instanceof SyntaxError
+          ? "Invalid JSON file. Please check its syntax."
+          : error.message
+      );
+
+      e.target.value = "";
+    }
+  };
+
+  // -------------------- IMPORT PARKING LAYOUT --------------------
+
+  const handleLayoutUpload = async () => {
+    if (!layoutData || !layoutFile) {
+      setLayoutError(
+        "Please select a valid parking layout JSON file first."
+      );
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Import "${layoutFile.name}"?\n\n` +
+      `Parking area: ${layoutData.parkingArea.name}\n` +
+      `Slots: ${layoutData.slots.length}\n` +
+      `Gates: ${layoutData.gates.length}\n\n` +
+      "This will create your parking layout."
+    );
+
+    if (!confirmed) return;
+
+    setLayoutUploading(true);
+    setLayoutError("");
+    setLayoutMessage("");
+
+    try {
+      const response = await fetch(`${API_URL}/import-layout`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${getToken()}`,
+        },
+        body: JSON.stringify(layoutData),
+      });
+
+      const data = await response.json();
+
+      if (response.status === 401 || response.status === 403) {
+        handleUnauthorized();
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(
+          data.message || "Could not import parking layout."
+        );
+      }
+
+      setLayoutMessage(
+        `${data.message} ${data.importedSlots} slots, ${data.gates} gates, ` +
+        `${data.roadNodes} road nodes and ${data.roadConnections} road connections imported.`
+      );
+
+      setLayoutFile(null);
+      setLayoutData(null);
+
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+
+      // Refresh the admin slot table after import.
+      await fetchSlots();
+
+    } catch (error) {
+      setLayoutError(
+        error.message || "Unable to import parking layout."
+      );
+    } finally {
+      setLayoutUploading(false);
+    }
+  };
+
+  // -------------------- CLEAR SELECTED LAYOUT --------------------
+
+  const clearLayoutFile = () => {
+    setLayoutFile(null);
+    setLayoutData(null);
+    setLayoutError("");
+    setLayoutMessage("");
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   // -------------------- FORMAT DATE --------------------
 
   const formatDate = (date) => {
@@ -370,12 +516,18 @@ function Admin() {
           ▣ Parking Slots
         </a>
 
+        <a href="#parking-layout" className="sidebar-link">
+          ◈ Parking Layout
+        </a>
+
         <a href="#bookings" className="sidebar-link">
           ▤ Bookings
         </a>
+
         <Link to="/admin/qr-scanner" className="sidebar-link">
-        ▦ QR Check-in / Check-out
+          ▦ QR Check-in / Check-out
         </Link>
+
         <div className="sidebar-bottom">
           <Link to="/" className="sidebar-link">
             ↗ Visit Website
@@ -445,18 +597,194 @@ function Admin() {
           </div>
         </section>
 
+        {/* PARKING LAYOUT UPLOAD */}
+
+        <section id="parking-layout" className="admin-section">
+
+          <div className="admin-section-heading">
+            <div>
+              <span className="admin-greeting">
+                LAYOUT CONFIGURATION
+              </span>
+
+              <h2>Parking Layout</h2>
+
+              <p>
+                Upload a JSON file to configure your parking area,
+                gates, roads and parking spaces.
+              </p>
+            </div>
+          </div>
+
+          <div className="layout-upload-card">
+
+            <div className="layout-upload-icon">
+              ◈
+            </div>
+
+            <h3>Import Parking Layout</h3>
+
+            <p className="layout-upload-description">
+              Select your parking layout JSON file. Slotify will
+              validate the structure before importing it.
+            </p>
+
+            <label
+              htmlFor="parking-layout-file"
+              className="layout-file-dropzone"
+            >
+              <span className="layout-file-icon">↑</span>
+
+              <strong>
+                Click to select your JSON file
+              </strong>
+
+              <span>
+                Supported format: .json
+              </span>
+
+              <input
+                ref={fileInputRef}
+                id="parking-layout-file"
+                type="file"
+                accept=".json,application/json"
+                onChange={handleLayoutFileChange}
+                hidden
+              />
+            </label>
+
+            {layoutFile && layoutData && (
+              <div className="layout-file-preview">
+
+                <div className="layout-file-details">
+                  <div className="layout-json-icon">
+                    JSON
+                  </div>
+
+                  <div>
+                    <strong>{layoutFile.name}</strong>
+
+                    <span>
+                      {(layoutFile.size / 1024).toFixed(1)} KB · Valid JSON structure
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="layout-remove-btn"
+                    onClick={clearLayoutFile}
+                    disabled={layoutUploading}
+                    aria-label="Remove selected file"
+                  >
+                    ×
+                  </button>
+                </div>
+
+                <div className="layout-preview-heading">
+                  <strong>Layout Preview</strong>
+                  <span>{layoutData.parkingArea.name}</span>
+                </div>
+
+                <div className="layout-preview-stats">
+
+                  <div>
+                    <strong>{layoutData.slots.length}</strong>
+                    <span>Parking Slots</span>
+                  </div>
+
+                  <div>
+                    <strong>{layoutData.gates.length}</strong>
+                    <span>Gates</span>
+                  </div>
+
+                  <div>
+                    <strong>{layoutData.roads.nodes.length}</strong>
+                    <span>Road Nodes</span>
+                  </div>
+
+                  <div>
+                    <strong>{layoutData.roads.edges.length}</strong>
+                    <span>Connections</span>
+                  </div>
+
+                </div>
+
+                <div className="layout-dimensions">
+                  <span>Parking Area Dimensions</span>
+
+                  <strong>
+                    {layoutData.parkingArea.width} × {layoutData.parkingArea.height}
+                  </strong>
+                </div>
+
+                <div className="layout-gates-preview">
+                  <span>Configured Gates</span>
+
+                  {layoutData.gates.map((gate) => (
+                    <span className="layout-gate-tag" key={gate.id}>
+                      {gate.name}
+                    </span>
+                  ))}
+                </div>
+
+              </div>
+            )}
+
+            {layoutError && (
+              <div className="layout-feedback layout-feedback-error">
+                {layoutError}
+              </div>
+            )}
+
+            {layoutMessage && (
+              <div className="layout-feedback layout-feedback-success">
+                {layoutMessage}
+              </div>
+            )}
+
+            <div className="layout-upload-actions">
+
+              <button
+                type="button"
+                className="layout-import-btn"
+                onClick={handleLayoutUpload}
+                disabled={!layoutData || layoutUploading}
+              >
+                {layoutUploading
+                  ? "Importing Layout..."
+                  : "Import Parking Layout"}
+              </button>
+
+              <span>
+                Your existing parking layout will not be overwritten.
+              </span>
+
+            </div>
+
+          </div>
+        </section>
+
         {/* SLOT MANAGEMENT */}
 
         <section id="slots" className="admin-section">
 
           <div className="admin-section-heading">
             <div>
-              <span className="admin-greeting">PARKING MANAGEMENT</span>
+              <span className="admin-greeting">
+                PARKING MANAGEMENT
+              </span>
+
               <h2>Manage Parking Slots</h2>
-              <p>Add, edit and manage your parking spaces.</p>
+
+              <p>
+                Add, edit and manage your parking spaces.
+              </p>
             </div>
 
-            <button className="admin-add-btn" onClick={openAddForm}>
+            <button
+              className="admin-add-btn"
+              onClick={openAddForm}
+            >
               + Add New Slot
             </button>
           </div>
@@ -507,15 +835,22 @@ function Admin() {
                 ) : (
                   filteredSlots.map((slot) => (
                     <tr key={slot.id}>
-                      <td><strong>{slot.number}</strong></td>
+                      <td>
+                        <strong>{slot.number}</strong>
+                      </td>
+
                       <td>{slot.type}</td>
                       <td>{slot.zone}</td>
                       <td>₹{slot.price}</td>
+
                       <td>
-                        <span className={`slot-status ${slot.status.toLowerCase()}`}>
+                        <span
+                          className={`slot-status ${slot.status.toLowerCase()}`}
+                        >
                           {slot.status}
                         </span>
                       </td>
+
                       <td>
                         <div className="slot-actions">
                           <button
@@ -556,9 +891,15 @@ function Admin() {
 
           <div className="admin-section-heading">
             <div>
-              <span className="admin-greeting">RESERVATION MANAGEMENT</span>
+              <span className="admin-greeting">
+                RESERVATION MANAGEMENT
+              </span>
+
               <h2>Booking Management</h2>
-              <p>View and monitor all customer parking bookings.</p>
+
+              <p>
+                View and monitor all customer parking bookings.
+              </p>
             </div>
 
             <button
@@ -706,8 +1047,13 @@ function Admin() {
 
             <div className="modal-heading">
               <div>
-                <span className="admin-greeting">SLOT MANAGEMENT</span>
-                <h2>{editingSlot ? "Edit Parking Slot" : "Add New Slot"}</h2>
+                <span className="admin-greeting">
+                  SLOT MANAGEMENT
+                </span>
+
+                <h2>
+                  {editingSlot ? "Edit Parking Slot" : "Add New Slot"}
+                </h2>
               </div>
 
               <button
@@ -721,11 +1067,15 @@ function Admin() {
             <form onSubmit={handleSubmit}>
 
               <label>Slot Number</label>
+
               <input
                 type="text"
                 value={formData.number}
                 onChange={(e) =>
-                  setFormData({ ...formData, number: e.target.value })
+                  setFormData({
+                    ...formData,
+                    number: e.target.value,
+                  })
                 }
                 placeholder="e.g. A-05"
                 required
@@ -733,10 +1083,14 @@ function Admin() {
               />
 
               <label>Vehicle Type</label>
+
               <select
                 value={formData.type}
                 onChange={(e) =>
-                  setFormData({ ...formData, type: e.target.value })
+                  setFormData({
+                    ...formData,
+                    type: e.target.value,
+                  })
                 }
               >
                 <option value="Car">Car</option>
@@ -744,33 +1098,45 @@ function Admin() {
               </select>
 
               <label>Zone</label>
+
               <input
                 type="text"
                 value={formData.zone}
                 onChange={(e) =>
-                  setFormData({ ...formData, zone: e.target.value })
+                  setFormData({
+                    ...formData,
+                    zone: e.target.value,
+                  })
                 }
                 placeholder="e.g. Zone A"
                 required
               />
 
               <label>Price per Hour (₹)</label>
+
               <input
                 type="number"
                 min="0"
                 value={formData.price}
                 onChange={(e) =>
-                  setFormData({ ...formData, price: e.target.value })
+                  setFormData({
+                    ...formData,
+                    price: e.target.value,
+                  })
                 }
                 placeholder="40"
                 required
               />
 
               <label>Status</label>
+
               <select
                 value={formData.status}
                 onChange={(e) =>
-                  setFormData({ ...formData, status: e.target.value })
+                  setFormData({
+                    ...formData,
+                    status: e.target.value,
+                  })
                 }
               >
                 <option value="Available">Available</option>

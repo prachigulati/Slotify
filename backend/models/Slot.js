@@ -30,20 +30,49 @@ const slotSchema = new mongoose.Schema(
             min: 0
         },
 
-        // Physical or administrative condition of the slot.
+        // Physical position on the parking map.
+        x: {
+            type: Number,
+            min: 0
+        },
+
+        y: {
+            type: Number,
+            min: 0
+        },
+
+        width: {
+            type: Number,
+            min: 1
+        },
+
+        height: {
+            type: Number,
+            min: 1
+        },
+
+        rotation: {
+            type: Number,
+            default: 0
+        },
+
+        // Road-network node connected to this parking slot.
+        roadNodeId: {
+            type: String,
+            trim: true
+        },
+
         status: {
             type: String,
             enum: ["Available", "Occupied", "Maintenance"],
             default: "Available"
         },
 
-        // Allows admins to disable a slot without deleting it.
         isActive: {
             type: Boolean,
             default: true
         },
 
-        // Used to coordinate concurrent booking attempts.
         bookingVersion: {
             type: Number,
             default: 0

@@ -1,0 +1,110 @@
+
+{
+  "version": 1,
+  "parkingArea": {
+    "name": "Slotify Main Parking",
+    "width": 1000,
+    "height": 700
+  },
+  "gates": [
+    {
+      "id": "G1",
+      "name": "Gate 1",
+      "nodeId": "N1"
+    },
+    {
+      "id": "G2",
+      "name": "Gate 2",
+      "nodeId": "N5"
+    }
+  ],
+  "slots": [
+    {
+      "slotNumber": "A1",
+      "type": "Car",
+      "zone": "A",
+      "x": 200,
+      "y": 150,
+      "width": 60,
+      "height": 35,
+      "rotation": 0,
+      "price": 50,
+      "roadNodeId": "N2"
+    },
+    {
+      "slotNumber": "A2",
+      "type": "Car",
+      "zone": "A",
+      "x": 350,
+      "y": 150,
+      "width": 60,
+      "height": 35,
+      "rotation": 0,
+      "price": 50,
+      "roadNodeId": "N3"
+    },
+    {
+      "slotNumber": "A3",
+      "type": "Car",
+      "zone": "A",
+      "x": 650,
+      "y": 150,
+      "width": 60,
+      "height": 35,
+      "rotation": 0,
+      "price": 50,
+      "roadNodeId": "N4"
+    },
+    {
+      "slotNumber": "B1",
+      "type": "Car",
+      "zone": "B",
+      "x": 200,
+      "y": 500,
+      "width": 60,
+      "height": 35,
+      "rotation": 180,
+      "price": 50,
+      "roadNodeId": "N2"
+    },
+    {
+      "slotNumber": "B2",
+      "type": "Car",
+      "zone": "B",
+      "x": 350,
+      "y": 500,
+      "width": 60,
+      "height": 35,
+      "rotation": 180,
+      "price": 50,
+      "roadNodeId": "N3"
+    },
+    {
+      "slotNumber": "B3",
+      "type": "Car",
+      "zone": "B",
+      "x": 650,
+      "y": 500,
+      "width": 60,
+      "height": 35,
+      "rotation": 180,
+      "price": 50,
+      "roadNodeId": "N4"
+    }
+  ],
+  "roads": {
+    "nodes": [
+      { "id": "N1", "x": 100, "y": 350 },
+      { "id": "N2", "x": 300, "y": 350 },
+      { "id": "N3", "x": 500, "y": 350 },
+      { "id": "N4", "x": 700, "y": 350 },
+      { "id": "N5", "x": 900, "y": 350 }
+    ],
+    "edges": [
+      { "from": "N1", "to": "N2", "bidirectional": true },
+      { "from": "N2", "to": "N3", "bidirectional": true },
+      { "from": "N3", "to": "N4", "bidirectional": true },
+      { "from": "N4", "to": "N5", "bidirectional": true }
+    ]
+  }
+}

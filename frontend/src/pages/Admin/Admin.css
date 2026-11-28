@@ -63,11 +63,16 @@
   gap: 12px;
   margin-bottom: 7px;
   padding: 13px 12px;
+  border: none;
   border-radius: 9px;
+  background: transparent;
   color: #64748b;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 600;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
   transition: 0.2s ease;
 }
 
@@ -157,6 +162,7 @@
 
 .admin-section {
   margin-bottom: 38px;
+  scroll-margin-top: 25px;
 }
 
 .admin-stats {
@@ -205,7 +211,7 @@
 }
 
 /* =========================
-   SLOT MANAGEMENT HEADER
+   SECTION HEADINGS
 ========================= */
 
 .admin-section-heading {
@@ -232,6 +238,10 @@
   font-size: 13px;
 }
 
+/* =========================
+   PRIMARY BUTTON
+========================= */
+
 .admin-add-btn {
   display: inline-flex;
   min-height: 43px;
@@ -249,9 +259,14 @@
   transition: background 0.2s, transform 0.2s;
 }
 
-.admin-add-btn:hover {
+.admin-add-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   background: #001ecc;
+}
+
+.admin-add-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 /* =========================
@@ -365,6 +380,31 @@
   color: #b45309;
 }
 
+.slot-status.confirmed {
+  background: #dcfce7;
+  color: #047857;
+}
+
+.slot-status.reserved {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.slot-status.checked_in {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.slot-status.completed {
+  background: #e0e7ff;
+  color: #4338ca;
+}
+
+.slot-status.cancelled {
+  background: #ffe4e6;
+  color: #be123c;
+}
+
 .slot-actions {
   display: flex;
   align-items: center;
@@ -406,7 +446,292 @@
 }
 
 /* =========================
-   BOOKINGS PLACEHOLDER
+   PARKING LAYOUT UPLOAD
+========================= */
+
+.layout-upload-card {
+  padding: 30px;
+  border: 1px solid #e2e8f0;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.025);
+}
+
+.layout-upload-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  margin-bottom: 18px;
+  border-radius: 12px;
+  background: #eef2ff;
+  color: #0025ff;
+  font-size: 25px;
+}
+
+.layout-upload-card h3 {
+  margin: 0 0 9px;
+  color: #111827;
+  font-size: 19px;
+  font-weight: 800;
+}
+
+.layout-upload-description {
+  margin: 0 0 24px;
+  color: #64748b;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.layout-file-dropzone {
+  display: flex;
+  min-height: 175px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  padding: 25px;
+  border: 2px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.layout-file-dropzone:hover {
+  border-color: #0025ff;
+  background: #f5f7ff;
+}
+
+.layout-file-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  margin-bottom: 5px;
+  border-radius: 50%;
+  background: #eef2ff;
+  color: #0025ff;
+  font-size: 23px;
+  font-weight: 700;
+}
+
+.layout-file-dropzone strong {
+  color: #111827;
+  font-size: 13px;
+}
+
+.layout-file-dropzone > span:last-of-type {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.layout-file-preview {
+  margin-top: 22px;
+  padding: 20px;
+  border: 1px solid #e2e8f0;
+  border-radius: 11px;
+  background: #ffffff;
+}
+
+.layout-file-details {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.layout-json-icon {
+  display: grid;
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 9px;
+  background: #eef2ff;
+  color: #0025ff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.layout-file-details > div:nth-child(2) {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.layout-file-details strong {
+  overflow-wrap: anywhere;
+  color: #111827;
+  font-size: 12px;
+}
+
+.layout-file-details span {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.layout-remove-btn {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border: none;
+  border-radius: 7px;
+  background: #fff1f2;
+  color: #be123c;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+.layout-remove-btn:hover:not(:disabled) {
+  background: #ffe4e6;
+}
+
+.layout-remove-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.layout-preview-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 20px 0 15px;
+}
+
+.layout-preview-heading strong {
+  color: #111827;
+  font-size: 13px;
+}
+
+.layout-preview-heading span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.layout-preview-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.layout-preview-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 15px;
+  border: 1px solid #e2e8f0;
+  border-radius: 9px;
+  background: #f8fafc;
+}
+
+.layout-preview-stats strong {
+  color: #111827;
+  font-size: 23px;
+  font-weight: 800;
+}
+
+.layout-preview-stats span {
+  color: #64748b;
+  font-size: 10px;
+}
+
+.layout-dimensions {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 13px 0;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.layout-dimensions strong {
+  color: #111827;
+}
+
+.layout-gates-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.layout-gate-tag {
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #eef2ff;
+  color: #0025ff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.layout-upload-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 23px;
+}
+
+.layout-import-btn {
+  min-height: 44px;
+  padding: 0 22px;
+  border: none;
+  border-radius: 8px;
+  background: #0025ff;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.layout-import-btn:hover:not(:disabled) {
+  background: #001ecc;
+  transform: translateY(-1px);
+}
+
+.layout-import-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.layout-upload-actions > span {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.layout-feedback {
+  margin-top: 18px;
+  padding: 13px 15px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.layout-feedback-error {
+  border: 1px solid #fecdd3;
+  background: #fff1f2;
+  color: #be123c;
+}
+
+.layout-feedback-success {
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #047857;
+}
+
+/* =========================
+   BOOKINGS
 ========================= */
 
 .admin-bookings {
@@ -595,6 +920,25 @@
   .admin-section-heading {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (max-width: 650px) {
+  .layout-upload-card {
+    padding: 20px;
+  }
+
+  .layout-preview-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .layout-upload-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .layout-import-btn {
+    width: 100%;
   }
 }
 

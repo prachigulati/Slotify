@@ -1,9 +1,20 @@
-
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
+import ParkingMap from "../../components/ParkingMap/ParkingMap";
 import "./Dashboard.css";
 
 const API_URL = "http://localhost:5000/api/slots";
+const OPEN_MIN = 6 * 60; // 6:00 AM
+const CLOSE_MIN = 23 * 60; // 11:00 PM
+const DURATION_PRESETS = [
+  { label: "30 min", minutes: 30 },
+  { label: "1 hr", minutes: 60 },
+  { label: "2 hrs", minutes: 120 },
+  { label: "4 hrs", minutes: 240 },
+  { label: "8 hrs", minutes: 480 },
+];
+
+/* ---------- helpers ---------- */
 
 const getIndiaDate = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -27,16 +38,116 @@ const addDays = (date, days) => {
   return result.toISOString().slice(0, 10);
 };
 
-const getDuration = (start, end) => {
-  const [startHour, startMinute] = start.split(":").map(Number);
-  const [endHour, endMinute] = end.split(":").map(Number);
-
-  return endHour * 60 + endMinute - (startHour * 60 + startMinute);
+const toMinutes = (time) => {
+  if (!time) return 0;
+  const [h, m] = time.split(":").map(Number);
+  return h * 60 + m;
 };
+
+const toTime = (minutes) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(
+    minutes % 60
+  ).padStart(2, "0")}`;
+
+const getDuration = (start, end) =>
+  !start || !end ? 0 : toMinutes(end) - toMinutes(start);
+
+const formatDate = (date) =>
+  date
+    ? new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+      })
+    : "";
+
+const formatTime = (time) => {
+  if (!time) return "";
+  const [hours, minutes] = time.split(":").map(Number);
+  const period = hours >= 12 ? "PM" : "AM";
+  return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${period}`;
+};
+
+const formatDuration = (minutes) => {
+  if (minutes <= 0) return "—";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (h && m) return `${h}h ${m}m`;
+  return h ? `${h}h` : `${m}m`;
+};
+
+const dayParts = (date) => {
+  const d = new Date(`${date}T00:00:00Z`);
+  return {
+    weekday: d.toLocaleDateString("en-IN", { weekday: "short", timeZone: "UTC" }),
+    day: d.toLocaleDateString("en-IN", { day: "numeric", timeZone: "UTC" }),
+    month: d.toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" }),
+  };
+};
+
+const rupees = (value) => `₹${Number(value ?? 0).toLocaleString("en-IN")}`;
+
+/* ---------- small icons ---------- */
+
+const Icon = ({ children, size = 18 }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    {children}
+  </svg>
+);
+
+const CalendarIcon = () => (
+  <Icon>
+    <rect x="3" y="4" width="18" height="18" rx="3" />
+    <path d="M16 2v4M8 2v4M3 10h18" />
+  </Icon>
+);
+const ClockIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 2" />
+  </Icon>
+);
+const CarIcon = () => (
+  <Icon>
+    <path d="M5 16l1.5-5.5A2 2 0 0 1 8.4 9h7.2a2 2 0 0 1 1.9 1.5L19 16" />
+    <rect x="3" y="16" width="18" height="4" rx="1.5" />
+    <path d="M7 20v1M17 20v1" />
+  </Icon>
+);
+const GridIcon = () => (
+  <Icon>
+    <rect x="3" y="3" width="7" height="7" rx="1.5" />
+    <rect x="14" y="3" width="7" height="7" rx="1.5" />
+    <rect x="3" y="14" width="7" height="7" rx="1.5" />
+    <rect x="14" y="14" width="7" height="7" rx="1.5" />
+  </Icon>
+);
+const AlertIcon = () => (
+  <Icon>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8v4M12 16h.01" />
+  </Icon>
+);
+const ArrowIcon = () => (
+  <Icon size={16}>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Icon>
+);
+
+/* ---------- component ---------- */
 
 function Dashboard() {
   const navigate = useNavigate();
-
   const today = getIndiaDate();
 
   const [slots, setSlots] = useState([]);
@@ -44,51 +155,57 @@ function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [selectedDate, setSelectedDate] = useState(
-    addDays(today, 1)
-  );
+  const [selectedDate, setSelectedDate] = useState(addDays(today, 1));
   const [startTime, setStartTime] = useState("10:00");
   const [endTime, setEndTime] = useState("11:00");
 
+  const [zoneFilter, setZoneFilter] = useState("all");
+  const [sortBy, setSortBy] = useState("recommended");
+
   const duration = getDuration(startTime, endTime);
+  const days = useMemo(
+    () => Array.from({ length: 8 }, (_, i) => addDays(today, i)),
+    [today]
+  );
 
   const selectionError = (() => {
-    if (!selectedDate) {
-      return "Please select a booking date.";
-    }
+    if (!selectedDate) return "Select a booking date.";
 
-    if (
-      selectedDate < today ||
-      selectedDate > addDays(today, 7)
-    ) {
+    if (selectedDate < today || selectedDate > addDays(today, 7)) {
       return "Choose a date within the next 7 days.";
     }
 
     if (!startTime || !endTime || duration <= 0) {
-      return "Please select a valid time range.";
+      return "Choose an end time that is after your start time.";
     }
 
-    if (duration < 30) {
-      return "Minimum booking duration is 30 minutes.";
-    }
-
-    if (duration > 480) {
-      return "Maximum booking duration is 8 hours.";
-    }
+    if (duration < 30) return "Bookings must be at least 30 minutes.";
+    if (duration > 480) return "Bookings can be at most 8 hours.";
 
     if (startTime < "06:00" || endTime > "23:00") {
-      return "Parking is available between 6:00 AM and 11:00 PM.";
+      return "Parking is open from 6:00 AM to 11:00 PM.";
     }
 
-    if (
-      selectedDate === today &&
-      startTime <= getIndiaTime()
-    ) {
-      return "Choose a future start time.";
+    if (selectedDate === today && startTime <= getIndiaTime()) {
+      return "Choose a start time later than now.";
     }
 
     return "";
   })();
+
+  /* keep the same length when the start time moves */
+  const handleStartChange = (value) => {
+    setStartTime(value);
+    if (!value) return;
+    const keep = duration > 0 ? duration : 60;
+    setEndTime(toTime(Math.min(toMinutes(value) + keep, CLOSE_MIN)));
+  };
+
+  const handlePreset = (minutes) => {
+    const start = startTime ? toMinutes(startTime) : OPEN_MIN;
+    if (!startTime) setStartTime(toTime(start));
+    setEndTime(toTime(Math.min(start + minutes, CLOSE_MIN)));
+  };
 
   const fetchSlots = useCallback(
     async (signal) => {
@@ -96,7 +213,7 @@ function Dashboard() {
         if (selectionError) {
           setSlots([]);
           setTotalSlots(0);
-          setError(selectionError);
+          setError("");
           setLoading(false);
           return;
         }
@@ -120,9 +237,7 @@ function Dashboard() {
         const response = await fetch(
           `${API_URL}/availability?${query.toString()}`,
           {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
+            headers: { Authorization: `Bearer ${token}` },
             signal,
           }
         );
@@ -137,16 +252,13 @@ function Dashboard() {
         }
 
         if (!response.ok) {
-          throw new Error(
-            data.message || "Unable to load parking spaces."
-          );
+          throw new Error(data.message || "Unable to load parking spaces.");
         }
 
         setSlots(data.slots || []);
         setTotalSlots(data.totalSlots ?? data.slots?.length ?? 0);
       } catch (err) {
         if (err.name === "AbortError") return;
-
         setError(err.message || "Something went wrong.");
       } finally {
         if (!signal?.aborted) {
@@ -154,16 +266,9 @@ function Dashboard() {
         }
       }
     },
-    [
-      navigate,
-      selectedDate,
-      startTime,
-      endTime,
-      selectionError,
-    ]
+    [navigate, selectedDate, startTime, endTime, selectionError]
   );
 
-  // Automatically refresh when the selected date or time changes.
   useEffect(() => {
     const controller = new AbortController();
 
@@ -177,36 +282,38 @@ function Dashboard() {
     };
   }, [fetchSlots]);
 
-  // Display only slots that can actually be booked.
-  const availableSlots = slots.filter(
-    (slot) =>
-      slot.available &&
-      slot.status !== "Maintenance" &&
-      slot.status !== "Occupied"
+  const availableSlots = useMemo(
+    () =>
+      slots.filter(
+        (slot) =>
+          slot.available &&
+          slot.status !== "Maintenance" &&
+          slot.status !== "Occupied"
+      ),
+    [slots]
   );
 
-  const formatDate = (date) => {
-    if (!date) return "";
+  const zones = useMemo(
+    () =>
+      [...new Set(availableSlots.map((s) => s.zone).filter(Boolean))].sort(),
+    [availableSlots]
+  );
 
-    return new Date(`${date}T00:00:00`).toLocaleDateString(
-      "en-IN",
-      {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      }
-    );
-  };
+  const activeZone = zones.includes(zoneFilter) ? zoneFilter : "all";
 
-  const formatTime = (time) => {
-    if (!time) return "";
+  const visibleSlots = useMemo(() => {
+    const filtered =
+      activeZone === "all"
+        ? availableSlots
+        : availableSlots.filter((s) => s.zone === activeZone);
 
-    const [hours, minutes] = time.split(":").map(Number);
-    const period = hours >= 12 ? "PM" : "AM";
-    const formattedHour = hours % 12 || 12;
-
-    return `${formattedHour}:${String(minutes).padStart(2, "0")} ${period}`;
-  };
+    if (sortBy === "price") {
+      return [...filtered].sort(
+        (a, b) => Number(a.price ?? 0) - Number(b.price ?? 0)
+      );
+    }
+    return filtered;
+  }, [availableSlots, activeZone, sortBy]);
 
   const handleBooking = (slot) => {
     navigate("/booking", {
@@ -219,253 +326,334 @@ function Dashboard() {
     });
   };
 
+  const handleRetry = () => {
+    fetchSlots(new AbortController().signal);
+  };
+
+  const showSkeleton = loading && !selectionError;
+
   return (
-    <main className="user-dashboard">
-      <div className="dashboard-container">
-
-        {/* HERO SECTION */}
-        <section className="dashboard-hero">
-          <div className="hero-content">
-            <span className="eyebrow">
-              <span className="eyebrow-dot"></span>
-              SLOTIFY USER PORTAL
-            </span>
-
-            <h1>
-              Parking made
-              <span> effortless.</span>
-            </h1>
-
+    <main className="dash">
+      <div className="dash-container">
+        {/* HEADER */}
+        <header className="dash-header">
+          <div>
+            <h1>Find a parking space</h1>
             <p>
-              Find your perfect parking space. Choose your time,
-              reserve your spot, and get on with your day.
+              Pick a day and time, then reserve your space. You will get a QR
+              code to check in.
             </p>
           </div>
-
-          <div className="hero-decoration">
-            <div className="hero-parking-symbol">P</div>
-            <div className="hero-glow"></div>
+          <div className="live-pill">
+            <span className="live-dot" />
+            Live availability
           </div>
-        </section>
+        </header>
 
-        {/* BOOKING PREFERENCES */}
-        <section className="booking-preferences">
-          <div className="preferences-heading">
-            <div>
-              <span className="eyebrow">YOUR SCHEDULE</span>
-              <h2>When do you need parking?</h2>
+        {/* PLANNER */}
+        <section className="planner" aria-label="Choose your parking time">
+          <div className="planner-block">
+            <div className="block-title">
+              <CalendarIcon />
+              <h2>Date</h2>
             </div>
-
-            <span className="auto-update-label">
-              <span className="live-dot"></span>
-              Auto-updating
-            </span>
+            <div className="date-strip" role="radiogroup" aria-label="Date">
+              {days.map((d, i) => {
+                const p = dayParts(d);
+                const active = d === selectedDate;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    className={`date-chip ${active ? "is-active" : ""}`}
+                    onClick={() => setSelectedDate(d)}
+                  >
+                    <span className="date-chip-top">
+                      {i === 0 ? "Today" : p.weekday}
+                    </span>
+                    <strong>{p.day}</strong>
+                    <span className="date-chip-bottom">{p.month}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
-          <div className="preference-controls">
-            <div className="preference-field">
-              <label htmlFor="booking-date">
-                <span className="field-icon">▦</span>
-                DATE
-              </label>
-
-              <input
-                id="booking-date"
-                type="date"
-                value={selectedDate}
-                min={today}
-                max={addDays(today, 7)}
-                onChange={(event) =>
-                  setSelectedDate(event.target.value)
-                }
-              />
+          <div className="planner-block">
+            <div className="block-title">
+              <ClockIcon />
+              <h2>Time</h2>
             </div>
 
-            <div className="preference-field">
-              <label htmlFor="start-time">
-                <span className="field-icon">◷</span>
-                FROM
-              </label>
+            <div className="time-row">
+              <div className="field">
+                <label htmlFor="start-time">From</label>
+                <input
+                  id="start-time"
+                  type="time"
+                  min="06:00"
+                  max="22:30"
+                  value={startTime}
+                  onChange={(e) => handleStartChange(e.target.value)}
+                />
+              </div>
 
-              <input
-                id="start-time"
-                type="time"
-                value={startTime}
-                onChange={(event) =>
-                  setStartTime(event.target.value)
-                }
-              />
+              <span className="time-divider" aria-hidden="true">
+                <ArrowIcon />
+              </span>
+
+              <div className="field">
+                <label htmlFor="end-time">To</label>
+                <input
+                  id="end-time"
+                  type="time"
+                  min="06:30"
+                  max="23:00"
+                  value={endTime}
+                  onChange={(e) => setEndTime(e.target.value)}
+                />
+              </div>
             </div>
 
-            <div className="preference-field">
-              <label htmlFor="end-time">
-                <span className="field-icon">◷</span>
-                UNTIL
-              </label>
-
-              <input
-                id="end-time"
-                type="time"
-                value={endTime}
-                onChange={(event) =>
-                  setEndTime(event.target.value)
-                }
-              />
+            <div className="preset-row" role="group" aria-label="Quick duration">
+              <span className="preset-label">Stay for</span>
+              {DURATION_PRESETS.map((p) => (
+                <button
+                  key={p.minutes}
+                  type="button"
+                  className={`preset ${duration === p.minutes ? "is-active" : ""}`}
+                  onClick={() => handlePreset(p.minutes)}
+                >
+                  {p.label}
+                </button>
+              ))}
             </div>
           </div>
 
           {selectionError && (
-            <p className="selection-error">
-              {selectionError}
-            </p>
+            <div className="inline-alert" role="alert">
+              <AlertIcon />
+              <span>{selectionError}</span>
+            </div>
           )}
 
-          <div className="preference-footer">
-            <span>
-              Showing spaces for{" "}
-              <strong>{formatDate(selectedDate)}</strong>
-            </span>
+          <div className="planner-summary">
+            <div className="summary-text">
+              <span>Your booking</span>
+              <strong>
+                {formatDate(selectedDate)}, {formatTime(startTime)} –{" "}
+                {formatTime(endTime)}
+              </strong>
+            </div>
 
-            <span>
-              {formatTime(startTime)} – {formatTime(endTime)}
-            </span>
+            <dl className="stats">
+              <div className="stat stat-available">
+                <dt>Available</dt>
+                <dd>{showSkeleton ? "—" : availableSlots.length}</dd>
+              </div>
+              <div className="stat">
+                <dt>Total spaces</dt>
+                <dd>{showSkeleton ? "—" : totalSlots}</dd>
+              </div>
+              <div className="stat">
+                <dt>Duration</dt>
+                <dd>{formatDuration(duration)}</dd>
+              </div>
+            </dl>
           </div>
         </section>
 
-        {/* AVAILABILITY SUMMARY */}
-        <section className="dashboard-summary">
-          <div className="summary-card summary-primary">
-            <div className="summary-icon">P</div>
+        {/* MAP */}
+        <section className="section">
+          <div className="section-head">
             <div>
-              <span>Available spaces</span>
-              <h2>{loading ? "—" : availableSlots.length}</h2>
+              <h2>Parking map</h2>
+              <p>Choose an entrance to see the closest free spaces.</p>
             </div>
           </div>
 
-          <div className="summary-card">
-            <div className="summary-icon summary-icon-blue">▦</div>
-            <div>
-              <span>Total parking spaces</span>
-              <h2>{loading ? "—" : totalSlots}</h2>
-            </div>
-          </div>
-
-          <div className="summary-card">
-            <div className="summary-icon summary-icon-green">◷</div>
-            <div>
-              <span>Booking duration</span>
-              <h2>
-                {duration > 0
-                  ? `${Math.floor(duration / 60)}h ${duration % 60}m`
-                  : "—"}
-              </h2>
-            </div>
-          </div>
+          <ParkingMap
+            slots={slots}
+            loading={loading}
+            error={selectionError || error}
+            onBookSlot={handleBooking}
+          />
         </section>
 
-        {/* AVAILABLE PARKING SPACES */}
-        <section className="parking-section">
-          <div className="parking-section-heading">
+        {/* LIST */}
+        <section className="section">
+          <div className="section-head">
             <div>
-              <span className="eyebrow">FIND YOUR SPACE</span>
-              <h2>Available parking</h2>
+              <h2>Available spaces</h2>
               <p>
-                Choose a space and reserve it in seconds.
+                {showSkeleton
+                  ? "Checking availability…"
+                  : selectionError || error
+                  ? "Fix the issue above to see spaces."
+                  : `${visibleSlots.length} ${
+                      visibleSlots.length === 1 ? "space" : "spaces"
+                    } for ${formatDuration(duration)}${
+                      activeZone !== "all" ? ` in ${activeZone}` : ""
+                    }`}
               </p>
             </div>
 
-            <span className="available-count">
-              {loading ? "Updating..." : `${availableSlots.length} spaces`}
-            </span>
+            {!showSkeleton && !error && !selectionError && availableSlots.length > 0 && (
+              <div className="list-controls">
+                {zones.length > 1 && (
+                  <div className="zone-filter" role="group" aria-label="Filter by zone">
+                    <button
+                      type="button"
+                      className={`filter-chip ${activeZone === "all" ? "is-active" : ""}`}
+                      onClick={() => setZoneFilter("all")}
+                    >
+                      All zones
+                    </button>
+                    {zones.map((z) => (
+                      <button
+                        key={z}
+                        type="button"
+                        className={`filter-chip ${activeZone === z ? "is-active" : ""}`}
+                        onClick={() => setZoneFilter(z)}
+                      >
+                        {z}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <label className="sort-select">
+                  <span>Sort</span>
+                  <select
+                    value={sortBy}
+                    onChange={(e) => setSortBy(e.target.value)}
+                  >
+                    <option value="recommended">Recommended</option>
+                    <option value="price">Lowest price</option>
+                  </select>
+                </label>
+              </div>
+            )}
           </div>
 
-          {loading ? (
-            <div className="dashboard-message">
-              <div className="loading-spinner"></div>
-              <p>Finding available parking spaces...</p>
+          {showSkeleton ? (
+            <div className="space-grid" aria-busy="true">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div className="space-card skeleton" key={i}>
+                  <span className="sk sk-line sk-w40" />
+                  <span className="sk sk-line sk-w70" />
+                  <span className="sk sk-line sk-w100" />
+                  <span className="sk sk-btn" />
+                </div>
+              ))}
+            </div>
+          ) : selectionError ? (
+            <div className="state-box">
+              <div className="state-icon state-warn">
+                <ClockIcon />
+              </div>
+              <h3>Adjust your schedule</h3>
+              <p>{selectionError}</p>
             </div>
           ) : error ? (
-            <div className="dashboard-message dashboard-error">
-              <span className="empty-icon">!</span>
-              <h3>Unable to load parking spaces</h3>
+            <div className="state-box">
+              <div className="state-icon state-bad">
+                <AlertIcon />
+              </div>
+              <h3>Couldn’t load parking spaces</h3>
               <p>{error}</p>
-              <button
-                onClick={() => fetchSlots(new AbortController().signal)}
-              >
+              <button type="button" className="btn-primary" onClick={handleRetry}>
                 Try again
               </button>
             </div>
-          ) : availableSlots.length === 0 ? (
-            <div className="dashboard-message empty-state">
-              <div className="empty-icon">P</div>
-              <h3>No spaces available right now</h3>
+          ) : visibleSlots.length === 0 ? (
+            <div className="state-box">
+              <div className="state-icon">
+                <CarIcon />
+              </div>
+              <h3>No spaces free for this time</h3>
               <p>
-                There are no bookable spaces for this time.
-                Try selecting a different date or time.
+                Try a different date, shorten your stay, or move your start
+                time to find an open space.
               </p>
+              {activeZone !== "all" && (
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setZoneFilter("all")}
+                >
+                  Show all zones
+                </button>
+              )}
             </div>
           ) : (
-            <div className="parking-grid">
-              {availableSlots.map((slot) => (
-                <article
-                  className="parking-card"
-                  key={slot.slotNumber}
-                >
-                  <div className="parking-card-top">
-                    <div className="parking-icon">P</div>
-
-                    <span className="slot-status">
-                      <span className="status-dot"></span>
-                      Available
-                    </span>
-                  </div>
-
-                  <div className="parking-card-title">
-                    <div>
-                      <span className="slot-label">PARKING SPACE</span>
-                      <h3>{slot.slotNumber}</h3>
+            <div className="space-grid">
+              {visibleSlots.map((slot) => {
+                const total = Math.round(
+                  (Number(slot.price ?? 0) * duration) / 60
+                );
+                return (
+                  <article className="space-card" key={slot.slotNumber}>
+                    <div className="space-top">
+                      <div className="space-id">
+                        <span className="space-icon">
+                          <GridIcon />
+                        </span>
+                        <div>
+                          <small>Space</small>
+                          <h3>{slot.slotNumber}</h3>
+                        </div>
+                      </div>
+                      <span className="badge-free">
+                        <span className="status-dot" />
+                        Free
+                      </span>
                     </div>
 
-                    <div className="slot-price">
-                      <strong>
-                        ₹{Number(slot.price ?? 0).toLocaleString("en-IN")}
-                      </strong>
-                      <span>/ hour</span>
-                    </div>
-                  </div>
+                    <ul className="space-meta">
+                      <li>
+                        <span>Zone</span>
+                        <strong>{slot.zone || "—"}</strong>
+                      </li>
+                      <li>
+                        <span>Vehicle</span>
+                        <strong>{slot.type || "Standard"}</strong>
+                      </li>
+                      <li>
+                        <span>Rate</span>
+                        <strong>{rupees(slot.price)}/hr</strong>
+                      </li>
+                    </ul>
 
-                  <div className="parking-details">
-                    <div>
-                      <span>Zone</span>
-                      <strong>{slot.zone || "—"}</strong>
+                    <div className="space-bottom">
+                      <div className="space-total">
+                        <small>Estimated total</small>
+                        <strong>{rupees(total)}</strong>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        onClick={() => handleBooking(slot)}
+                        aria-label={`Reserve space ${slot.slotNumber}`}
+                      >
+                        Reserve
+                        <ArrowIcon />
+                      </button>
                     </div>
-
-                    <div>
-                      <span>Type</span>
-                      <strong>{slot.type || "Standard"}</strong>
-                    </div>
-                  </div>
-
-                  <button
-                    className="book-slot-btn"
-                    onClick={() => handleBooking(slot)}
-                  >
-                    Reserve this space
-                    <span>→</span>
-                  </button>
-                </article>
-              ))}
+                  </article>
+                );
+              })}
             </div>
           )}
         </section>
 
-        <footer className="dashboard-footer">
-          <span>© Slotify · Smart parking, simplified.</span>
-          <span>
-            Availability is checked automatically for your selected time.
-          </span>
+        {/* FOOTER */}
+        <footer className="dash-footer">
+          <strong>Slotify</strong>
+          <span>Availability is checked for your selected date and time.</span>
         </footer>
-
       </div>
     </main>
   );

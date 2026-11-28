@@ -1,7 +1,11 @@
 
 const express = require("express");
+const mongoose = require("mongoose");
+
 const Slot = require("../models/Slot");
 const Booking = require("../models/Booking");
+const ParkingLayout = require("../models/ParkingLayout");
+
 const authMiddleware = require("../middleware/authMiddleware");
 const roleMiddleware = require("../middleware/roleMiddleware");
 
@@ -11,8 +15,11 @@ const {
 
 const router = express.Router();
 
+
+// ======================================================
 // GET: Check availability for a selected date and time.
-// Both normal users and admins can access this endpoint.
+// ======================================================
+
 router.get("/availability", authMiddleware, async (req, res) => {
     try {
         const { date, startTime, endTime } = req.query;
@@ -41,6 +48,12 @@ router.get("/availability", authMiddleware, async (req, res) => {
                     price: slot.price,
                     status: slot.status,
                     isActive: slot.isActive !== false,
+                    x: slot.x,
+                    y: slot.y,
+                    width: slot.width,
+                    height: slot.height,
+                    rotation: slot.rotation,
+                    roadNodeId: slot.roadNodeId,
                     available: result.available,
                     reason: result.reason
                 };
@@ -68,8 +81,10 @@ router.get("/availability", authMiddleware, async (req, res) => {
 });
 
 
+// ======================================================
 // GET: View all parking slots.
-// Both normal users and admins can view slots.
+// ======================================================
+
 router.get("/", authMiddleware, async (req, res) => {
     try {
         const slots = await Slot.find().sort({ slotNumber: 1 });
@@ -86,14 +101,371 @@ router.get("/", authMiddleware, async (req, res) => {
 });
 
 
-// All operations below this point require admin access.
+// ======================================================
+// Admin-only middleware.
+// ======================================================
+
 const adminOnly = [
     authMiddleware,
     roleMiddleware("admin")
 ];
 
 
-// POST: Add a new parking slot.
+// ======================================================
+// GET: Fetch saved parking layout and mapped slots.
+// ======================================================
+
+router.get("/layout", authMiddleware, async (req, res) => {
+    try {
+        const layout = await ParkingLayout.findOne({
+            key: "main"
+        }).lean();
+
+        if (!layout) {
+            return res.status(404).json({
+                message: "Parking layout has not been configured yet."
+            });
+        }
+
+        const slots = await Slot.find({
+            x: { $exists: true },
+            y: { $exists: true },
+            roadNodeId: { $exists: true }
+        })
+            .select(
+                "slotNumber type zone price status isActive x y width height rotation roadNodeId"
+            )
+            .sort({ slotNumber: 1 })
+            .lean();
+
+        return res.status(200).json({
+            message: "Parking layout fetched successfully.",
+            layout: {
+                version: layout.version,
+                parkingArea: layout.parkingArea,
+                gates: layout.gates,
+                roads: layout.roads
+            },
+            slots
+        });
+
+    } catch (error) {
+        console.error("Fetch parking layout error:", error);
+
+        return res.status(500).json({
+            message: "Could not fetch parking layout."
+        });
+    }
+});
+
+
+// ======================================================
+// POST: Import complete parking layout from JSON.
+// ======================================================
+
+router.post("/import-layout", ...adminOnly, async (req, res) => {
+    const session = await mongoose.startSession();
+
+    try {
+        const layout = req.body;
+
+        // 1. Validate main JSON structure.
+        if (
+            !layout ||
+            typeof layout !== "object" ||
+            Array.isArray(layout) ||
+            layout.version !== 1 ||
+            !layout.parkingArea ||
+            !Array.isArray(layout.gates) ||
+            !Array.isArray(layout.slots) ||
+            !layout.roads ||
+            !Array.isArray(layout.roads.nodes) ||
+            !Array.isArray(layout.roads.edges)
+        ) {
+            return res.status(400).json({
+                message: "Invalid parking layout JSON structure."
+            });
+        }
+
+        const { parkingArea, gates, slots, roads } = layout;
+
+        // 2. Prevent excessively large imports.
+        if (
+            slots.length > 2000 ||
+            gates.length > 20 ||
+            roads.nodes.length > 5000 ||
+            roads.edges.length > 10000
+        ) {
+            return res.status(400).json({
+                message: "The parking layout exceeds the allowed import limits."
+            });
+        }
+
+        // 3. Validate parking area.
+        if (
+            typeof parkingArea.name !== "string" ||
+            !parkingArea.name.trim() ||
+            !Number.isFinite(parkingArea.width) ||
+            !Number.isFinite(parkingArea.height) ||
+            parkingArea.width <= 0 ||
+            parkingArea.height <= 0 ||
+            parkingArea.width > 10000 ||
+            parkingArea.height > 10000
+        ) {
+            return res.status(400).json({
+                message: "Invalid parking area name or dimensions."
+            });
+        }
+
+        if (
+            gates.length === 0 ||
+            slots.length === 0 ||
+            roads.nodes.length === 0 ||
+            roads.edges.length === 0
+        ) {
+            return res.status(400).json({
+                message: "The layout must contain gates, slots, road nodes and road connections."
+            });
+        }
+
+        // 4. Validate road nodes.
+        const nodeMap = new Map();
+
+        for (const node of roads.nodes) {
+            if (
+                !node ||
+                typeof node.id !== "string" ||
+                !node.id.trim() ||
+                !Number.isFinite(node.x) ||
+                !Number.isFinite(node.y) ||
+                node.x < 0 ||
+                node.y < 0 ||
+                node.x > parkingArea.width ||
+                node.y > parkingArea.height ||
+                nodeMap.has(node.id)
+            ) {
+                return res.status(400).json({
+                    message: "Invalid or duplicate road node."
+                });
+            }
+
+            nodeMap.set(node.id, node);
+        }
+
+        // 5. Validate gates.
+        const gateIds = new Set();
+
+        for (const gate of gates) {
+            if (
+                !gate ||
+                typeof gate.id !== "string" ||
+                !gate.id.trim() ||
+                typeof gate.name !== "string" ||
+                !gate.name.trim() ||
+                typeof gate.nodeId !== "string" ||
+                !nodeMap.has(gate.nodeId) ||
+                gateIds.has(gate.id)
+            ) {
+                return res.status(400).json({
+                    message: "Invalid gate details or gate road-node connection."
+                });
+            }
+
+            gateIds.add(gate.id);
+        }
+
+        // 6. Validate road connections.
+        for (const edge of roads.edges) {
+            if (
+                !edge ||
+                typeof edge.from !== "string" ||
+                typeof edge.to !== "string" ||
+                !nodeMap.has(edge.from) ||
+                !nodeMap.has(edge.to) ||
+                edge.from === edge.to ||
+                (
+                    edge.bidirectional !== undefined &&
+                    typeof edge.bidirectional !== "boolean"
+                ) ||
+                (
+                    edge.distance !== undefined &&
+                    (
+                        !Number.isFinite(edge.distance) ||
+                        edge.distance <= 0
+                    )
+                )
+            ) {
+                return res.status(400).json({
+                    message: "Invalid road connection. Check the connected node IDs and distance."
+                });
+            }
+        }
+
+        // 7. Validate slots and detect duplicates.
+        const slotNumbers = new Set();
+        const slotDocuments = [];
+
+        for (const slot of slots) {
+            if (
+                !slot ||
+                typeof slot.slotNumber !== "string" ||
+                !slot.slotNumber.trim() ||
+                slot.slotNumber.trim().length > 100 ||
+                typeof slot.type !== "string" ||
+                !slot.type.trim() ||
+                typeof slot.zone !== "string" ||
+                !slot.zone.trim() ||
+                !Number.isFinite(slot.price) ||
+                slot.price < 0 ||
+                !Number.isFinite(slot.x) ||
+                !Number.isFinite(slot.y) ||
+                !Number.isFinite(slot.width) ||
+                !Number.isFinite(slot.height) ||
+                slot.width <= 0 ||
+                slot.height <= 0 ||
+                slot.x < 0 ||
+                slot.y < 0 ||
+                slot.x + slot.width > parkingArea.width ||
+                slot.y + slot.height > parkingArea.height ||
+                !Number.isFinite(slot.rotation ?? 0) ||
+                typeof slot.roadNodeId !== "string" ||
+                !nodeMap.has(slot.roadNodeId)
+            ) {
+                return res.status(400).json({
+                    message: "Invalid slot details or road-node connection."
+                });
+            }
+
+            const slotNumber = slot.slotNumber.trim();
+
+            if (slotNumbers.has(slotNumber)) {
+                return res.status(409).json({
+                    message: `Duplicate slot number in uploaded JSON: ${slotNumber}`
+                });
+            }
+
+            slotNumbers.add(slotNumber);
+
+            slotDocuments.push({
+                slotNumber,
+                type: slot.type.trim(),
+                zone: slot.zone.trim(),
+                price: slot.price,
+                x: slot.x,
+                y: slot.y,
+                width: slot.width,
+                height: slot.height,
+                rotation: slot.rotation ?? 0,
+                roadNodeId: slot.roadNodeId
+            });
+        }
+
+        // 8. Import everything in one transaction.
+        let importedCount = 0;
+
+        await session.withTransaction(async () => {
+
+            // Do not overwrite an existing layout.
+            const existingLayout = await ParkingLayout.findOne({
+                key: "main"
+            }).session(session);
+
+            if (existingLayout) {
+                const error = new Error(
+                    "A parking layout already exists. Replacing it will be supported separately."
+                );
+
+                error.statusCode = 409;
+                throw error;
+            }
+
+            // Check for existing slot numbers.
+            const existingSlots = await Slot.find({
+                slotNumber: { $in: [...slotNumbers] }
+            }).session(session);
+
+            if (existingSlots.length > 0) {
+                const duplicates = existingSlots.map(
+                    slot => slot.slotNumber
+                );
+
+                const error = new Error(
+                    `These slots already exist: ${duplicates.join(", ")}`
+                );
+
+                error.statusCode = 409;
+                throw error;
+            }
+
+            // Insert all parking slots.
+            await Slot.insertMany(slotDocuments, {
+                session,
+                ordered: true
+            });
+
+            // Save the complete parking layout.
+            await ParkingLayout.create(
+                [{
+                    key: "main",
+                    version: layout.version,
+                    parkingArea: {
+                        name: parkingArea.name.trim(),
+                        width: parkingArea.width,
+                        height: parkingArea.height
+                    },
+                    gates,
+                    roads
+                }],
+                { session }
+            );
+
+            importedCount = slotDocuments.length;
+        });
+
+        return res.status(201).json({
+            message: "Parking layout imported successfully.",
+            parkingArea: parkingArea.name,
+            importedSlots: importedCount,
+            gates: gates.length,
+            roadNodes: roads.nodes.length,
+            roadConnections: roads.edges.length
+        });
+
+    } catch (error) {
+        if (error.statusCode === 409) {
+            return res.status(409).json({
+                message: error.message
+            });
+        }
+
+        if (error.code === 11000) {
+            return res.status(409).json({
+                message: "One or more parking slots already exist."
+            });
+        }
+
+        if (error.name === "ValidationError") {
+            return res.status(400).json({
+                message: error.message
+            });
+        }
+
+        console.error("Parking layout import error:", error);
+
+        return res.status(500).json({
+            message: "Could not import parking layout."
+        });
+
+    } finally {
+        await session.endSession();
+    }
+});
+
+
+// ======================================================
+// POST: Add a single parking slot.
+// ======================================================
+
 router.post("/", ...adminOnly, async (req, res) => {
     try {
         const {
@@ -166,7 +538,10 @@ router.post("/", ...adminOnly, async (req, res) => {
 });
 
 
+// ======================================================
 // PUT: Update a parking slot.
+// ======================================================
+
 router.put("/:slotNumber", ...adminOnly, async (req, res) => {
     try {
         const {
@@ -193,7 +568,6 @@ router.put("/:slotNumber", ...adminOnly, async (req, res) => {
             });
         }
 
-        // Check whether this slot has an active booking.
         const activeBooking = await Booking.findOne({
             slotId: req.params.slotNumber,
             status: {
@@ -201,14 +575,12 @@ router.put("/:slotNumber", ...adminOnly, async (req, res) => {
             }
         });
 
-        // A slot with an active booking cannot be put under maintenance.
         if (status === "Maintenance" && activeBooking) {
             return res.status(409).json({
                 message: "This slot has an active booking and cannot be put under maintenance."
             });
         }
 
-        // Never mark a slot Available while a vehicle is checked in.
         if (
             status === "Available" &&
             activeBooking?.status === "checked_in" &&
@@ -262,7 +634,10 @@ router.put("/:slotNumber", ...adminOnly, async (req, res) => {
 });
 
 
+// ======================================================
 // DELETE: Delete a slot only if it has no active bookings.
+// ======================================================
+
 router.delete("/:slotNumber", ...adminOnly, async (req, res) => {
     try {
         const activeBooking = await Booking.findOne({
