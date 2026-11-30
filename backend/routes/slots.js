@@ -15,6 +15,109 @@ const {
 
 const router = express.Router();
 
+// ======================================================
+// JAVA ROUTING SERVICE CONFIGURATION
+// ======================================================
+
+const JAVA_ROUTING_URL =
+    process.env.JAVA_ROUTING_URL || "http://localhost:8080";
+
+// ======================================================
+// HELPER: Send routing request to Java.
+// ======================================================
+
+async function callJavaRouting(endpoint, payload) {
+    if (typeof fetch !== "function") {
+        throw new Error(
+            "Node.js 18 or later is required for the built-in fetch API."
+        );
+    }
+
+    const response = await fetch(
+        `${JAVA_ROUTING_URL}/api/routing/${endpoint}`,
+        {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(15000)
+        }
+    );
+
+    const responseText = await response.text();
+
+    let data = {};
+
+    try {
+        data = responseText ? JSON.parse(responseText) : {};
+    } catch {
+        throw new Error("Java routing service returned an invalid response.");
+    }
+
+    if (!response.ok) {
+        const error = new Error(
+            data.message || "Java routing service could not calculate the route."
+        );
+
+        error.statusCode = response.status;
+        throw error;
+    }
+
+    return data;
+}
+
+// ======================================================
+// HELPER: Load the saved parking layout.
+// ======================================================
+
+async function getParkingLayout() {
+    const layout = await ParkingLayout.findOne({
+        key: "main"
+    }).lean();
+
+    if (!layout) {
+        const error = new Error(
+            "Parking layout has not been configured yet."
+        );
+
+        error.statusCode = 404;
+        throw error;
+    }
+
+    if (
+        !layout.roads ||
+        !Array.isArray(layout.roads.nodes) ||
+        !Array.isArray(layout.roads.edges)
+    ) {
+        const error = new Error(
+            "Parking road network is not configured correctly."
+        );
+
+        error.statusCode = 400;
+        throw error;
+    }
+
+    return layout;
+}
+
+// ======================================================
+// HELPER: Validate gate and find its starting node.
+// ======================================================
+
+function getGate(layout, gateId) {
+    const gate = layout.gates.find(
+        item => item.id === gateId
+    );
+
+    if (!gate) {
+        const error = new Error("Selected parking gate was not found.");
+        error.statusCode = 404;
+        throw error;
+    }
+
+    return gate;
+}
 
 // ======================================================
 // GET: Check availability for a selected date and time.
@@ -80,7 +183,6 @@ router.get("/availability", authMiddleware, async (req, res) => {
     }
 });
 
-
 // ======================================================
 // GET: View all parking slots.
 // ======================================================
@@ -100,7 +202,6 @@ router.get("/", authMiddleware, async (req, res) => {
     }
 });
 
-
 // ======================================================
 // Admin-only middleware.
 // ======================================================
@@ -109,7 +210,6 @@ const adminOnly = [
     authMiddleware,
     roleMiddleware("admin")
 ];
-
 
 // ======================================================
 // GET: Fetch saved parking layout and mapped slots.
@@ -158,6 +258,217 @@ router.get("/layout", authMiddleware, async (req, res) => {
     }
 });
 
+// ======================================================
+// POST: Find nearest available parking slot using Java.
+// ======================================================
+
+router.post("/routing/nearest", authMiddleware, async (req, res) => {
+    try {
+        const {
+            gateId,
+            date,
+            startTime,
+            endTime
+        } = req.body;
+
+        // 1. Validate request.
+
+        if (
+            !gateId ||
+            !date ||
+            !startTime ||
+            !endTime
+        ) {
+            return res.status(400).json({
+                message: "Gate, date, start time and end time are required."
+            });
+        }
+
+        // 2. Load parking layout.
+
+        const layout = await getParkingLayout();
+
+        // 3. Find selected gate.
+
+        const gate = getGate(layout, gateId);
+
+        // 4. Fetch mapped parking slots.
+
+        const slots = await Slot.find({
+            x: { $exists: true },
+            y: { $exists: true },
+            roadNodeId: { $exists: true }
+        }).lean();
+
+        // 5. Check actual availability for the selected time.
+
+        const availabilityResults = await Promise.all(
+            slots.map(async (slot) => {
+                if (
+                    slot.status !== "Available" ||
+                    slot.isActive === false ||
+                    !slot.roadNodeId
+                ) {
+                    return null;
+                }
+
+                const availability = await checkSlotAvailability({
+                    slotNumber: slot.slotNumber,
+                    bookingDate: date,
+                    startTime,
+                    endTime
+                });
+
+                if (!availability.available) {
+                    return null;
+                }
+
+                return {
+                    slotNumber: slot.slotNumber,
+                    roadNodeId: slot.roadNodeId
+                };
+            })
+        );
+
+        const availableTargets = availabilityResults.filter(Boolean);
+
+        // 6. Handle no available slots.
+
+        if (availableTargets.length === 0) {
+            return res.status(200).json({
+                message: "No parking spaces are available for this date and time.",
+                nearestSlot: null,
+                path: null
+            });
+        }
+
+        // 7. Prepare request for Java Dijkstra service.
+
+        const javaRequest = {
+            startNodeId: gate.nodeId,
+            nodes: layout.roads.nodes,
+            edges: layout.roads.edges,
+            targets: availableTargets
+        };
+
+        // 8. Calculate nearest available slot using Java.
+
+        const result = await callJavaRouting(
+            "nearest",
+            javaRequest
+        );
+
+        // 9. Return result to React.
+
+        return res.status(200).json({
+            message: "Nearest available parking slot found successfully.",
+            gate: {
+                id: gate.id,
+                name: gate.name,
+                nodeId: gate.nodeId
+            },
+            availableSlotsChecked: availableTargets.length,
+            nearestSlot: result.nearestSlot,
+            path: result.path
+        });
+
+    } catch (error) {
+        console.error("Nearest parking route error:", error);
+
+        return res.status(error.statusCode || 502).json({
+            message:
+                error.message ||
+                "Could not calculate the nearest parking slot.",
+            service: "Java Routing Service"
+        });
+    }
+});
+
+// ======================================================
+// POST: Find route to a particular parking slot using Java.
+// ======================================================
+
+router.post("/routing/path", authMiddleware, async (req, res) => {
+    try {
+        const {
+            gateId,
+            slotNumber
+        } = req.body;
+
+        // 1. Validate request.
+
+        if (!gateId || !slotNumber) {
+            return res.status(400).json({
+                message: "Gate ID and slot number are required."
+            });
+        }
+
+        // 2. Load parking layout.
+
+        const layout = await getParkingLayout();
+
+        // 3. Find selected gate.
+
+        const gate = getGate(layout, gateId);
+
+        // 4. Find selected parking slot.
+
+        const slot = await Slot.findOne({
+            slotNumber,
+            x: { $exists: true },
+            y: { $exists: true },
+            roadNodeId: { $exists: true }
+        }).lean();
+
+        if (!slot) {
+            return res.status(404).json({
+                message: "Mapped parking slot was not found."
+            });
+        }
+
+        // 5. Prepare Java request.
+
+        const javaRequest = {
+            startNodeId: gate.nodeId,
+            targetNodeId: slot.roadNodeId,
+            nodes: layout.roads.nodes,
+            edges: layout.roads.edges
+        };
+
+        // 6. Calculate shortest path using Java.
+
+        const result = await callJavaRouting(
+            "path",
+            javaRequest
+        );
+
+        // 7. Return route.
+
+        return res.status(200).json({
+            message: "Parking route calculated successfully.",
+            gate: {
+                id: gate.id,
+                name: gate.name,
+                nodeId: gate.nodeId
+            },
+            slot: {
+                slotNumber: slot.slotNumber,
+                roadNodeId: slot.roadNodeId
+            },
+            path: result.path
+        });
+
+    } catch (error) {
+        console.error("Parking path error:", error);
+
+        return res.status(error.statusCode || 502).json({
+            message:
+                error.message ||
+                "Could not calculate the parking route.",
+            service: "Java Routing Service"
+        });
+    }
+});
 
 // ======================================================
 // POST: Import complete parking layout from JSON.
@@ -170,6 +481,7 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
         const layout = req.body;
 
         // 1. Validate main JSON structure.
+
         if (
             !layout ||
             typeof layout !== "object" ||
@@ -190,6 +502,7 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
         const { parkingArea, gates, slots, roads } = layout;
 
         // 2. Prevent excessively large imports.
+
         if (
             slots.length > 2000 ||
             gates.length > 20 ||
@@ -202,6 +515,7 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
         }
 
         // 3. Validate parking area.
+
         if (
             typeof parkingArea.name !== "string" ||
             !parkingArea.name.trim() ||
@@ -229,6 +543,7 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
         }
 
         // 4. Validate road nodes.
+
         const nodeMap = new Map();
 
         for (const node of roads.nodes) {
@@ -253,6 +568,7 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
         }
 
         // 5. Validate gates.
+
         const gateIds = new Set();
 
         for (const gate of gates) {
@@ -275,6 +591,7 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
         }
 
         // 6. Validate road connections.
+
         for (const edge of roads.edges) {
             if (
                 !edge ||
@@ -302,6 +619,7 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
         }
 
         // 7. Validate slots and detect duplicates.
+
         const slotNumbers = new Set();
         const slotDocuments = [];
 
@@ -361,11 +679,13 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
         }
 
         // 8. Import everything in one transaction.
+
         let importedCount = 0;
 
         await session.withTransaction(async () => {
 
             // Do not overwrite an existing layout.
+
             const existingLayout = await ParkingLayout.findOne({
                 key: "main"
             }).session(session);
@@ -380,6 +700,7 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
             }
 
             // Check for existing slot numbers.
+
             const existingSlots = await Slot.find({
                 slotNumber: { $in: [...slotNumbers] }
             }).session(session);
@@ -398,12 +719,14 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
             }
 
             // Insert all parking slots.
+
             await Slot.insertMany(slotDocuments, {
                 session,
                 ordered: true
             });
 
             // Save the complete parking layout.
+
             await ParkingLayout.create(
                 [{
                     key: "main",
@@ -460,7 +783,6 @@ router.post("/import-layout", ...adminOnly, async (req, res) => {
         await session.endSession();
     }
 });
-
 
 // ======================================================
 // POST: Add a single parking slot.
@@ -536,7 +858,6 @@ router.post("/", ...adminOnly, async (req, res) => {
         });
     }
 });
-
 
 // ======================================================
 // PUT: Update a parking slot.
@@ -633,7 +954,6 @@ router.put("/:slotNumber", ...adminOnly, async (req, res) => {
     }
 });
 
-
 // ======================================================
 // DELETE: Delete a slot only if it has no active bookings.
 // ======================================================
@@ -675,6 +995,5 @@ router.delete("/:slotNumber", ...adminOnly, async (req, res) => {
         });
     }
 });
-
 
 module.exports = router;
